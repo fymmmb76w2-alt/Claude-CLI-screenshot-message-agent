@@ -1,8 +1,8 @@
 #!/bin/bash
-# usage: ./install.sh +420XXXXXXXXX [/path/to/watch/folder] [/install/dir (default ~/.studying-agent)]
+# usage: ./install.sh +420XXXXXXXXX [/path/to/watch/folder] [/install/dir (default ~/.studying-agent)] [/path/to/guide.md]
 set -eu
 [ "$(uname)" = Darwin ] || { echo "macOS required"; exit 1; }
-PHONE="${1:-}"; WATCH_DIR="${2:-}"; APP="${3:-$HOME/.studying-agent}"
+PHONE="${1:-}"; WATCH_DIR="${2:-}"; APP="${3:-$HOME/.studying-agent}"; GUIDE_SRC="${4:-}"
 [ -n "$PHONE" ] || read -r -p "iMessage recipient (e.g. +420123456789): " PHONE
 [ -n "$WATCH_DIR" ] || read -r -p "Folder to watch (full path): " WATCH_DIR
 PHONE="${PHONE//[[:space:]]/}"
@@ -16,12 +16,15 @@ echo "Checking Claude CLI..."
 mkdir -p "$APP" "$WATCH_DIR"
 cp "$HERE/process.sh" "$HERE/send_imessage.applescript" "$HERE/uninstall.sh" "$APP/"
 chmod +x "$APP/process.sh" "$APP/uninstall.sh"
+GUIDE_LINE=""
+if [ -n "$GUIDE_SRC" ]; then cp "$GUIDE_SRC" "$APP/guide.md" && GUIDE_LINE="GUIDE_FILE=\"$APP/guide.md\""; fi
 cat > "$APP/config.env" <<CONF
 WATCH_DIR="$WATCH_DIR"
 PHONE="$PHONE"
 CLAUDE_BIN="$CLAUDE_BIN"
 SEND_SCRIPT="$APP/send_imessage.applescript"
 LABEL="$LABEL"
+$GUIDE_LINE
 CONF
 chmod 600 "$APP/config.env"
 

@@ -18,7 +18,7 @@ cd studying-agent
 ./install.sh "+420XXXXXXXXX" "/full/path/to/watch/folder" "/full/path/to/install/dir"
 ```
 
-Optional 4th argument: a guide `.md` (e.g. `guides/4EK610_Agent_Guide.md`) loaded into every Claude run as system prompt, so it is read at the start of each launch.
+Optional 4th argument: a guide `.md` (e.g. `guides/4EK610_Agent_Guide.md`) read once per launch: the agent primes a Claude session with the guide (at install and at every login, before any file arrives), and each file then forks that primed session, so the guide is not processed again per file.
 
 Arguments are optional; phone and watch folder are prompted if missing, install dir defaults to `~/.studying-agent`. Quote paths; do not backslash-escape them.
 

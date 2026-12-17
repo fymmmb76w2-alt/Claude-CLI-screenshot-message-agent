@@ -17,7 +17,15 @@ mkdir -p "$APP" "$WATCH_DIR"
 cp "$HERE/process.sh" "$HERE/send_imessage.applescript" "$HERE/uninstall.sh" "$APP/"
 chmod +x "$APP/process.sh" "$APP/uninstall.sh"
 GUIDE_LINE=""
-if [ -n "$GUIDE_SRC" ]; then cp "$GUIDE_SRC" "$APP/guide.md" && GUIDE_LINE="GUIDE_FILE=\"$APP/guide.md\""; fi
+if [ -n "$GUIDE_SRC" ]; then
+  [ -f "$GUIDE_SRC" ] || { echo "guide file not found: $GUIDE_SRC (path is relative to the current folder)"; exit 1; }
+  GUIDE_SRC="$(cd "$(dirname "$GUIDE_SRC")" && pwd)/$(basename "$GUIDE_SRC")"
+  cp "$GUIDE_SRC" "$APP/guide.md"
+  GUIDE_LINE="GUIDE_FILE=\"$APP/guide.md\"
+GUIDE_SRC=\"$GUIDE_SRC\""
+fi
+VERSION="$(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+printf '%s' "$VERSION" > "$APP/VERSION"
 cat > "$APP/config.env" <<CONF
 WATCH_DIR="$WATCH_DIR"
 PHONE="$PHONE"
@@ -49,4 +57,5 @@ launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
 echo "Installed. Sending test message (approve the Automation prompt for Messages)..."
 osascript "$APP/send_imessage.applescript" "Study agent installed. Watching $WATCH_DIR" "$PHONE"
+echo "Installed version: $VERSION (guide: ${GUIDE_SRC:-none})"
 echo "Log: $APP/agent.log"

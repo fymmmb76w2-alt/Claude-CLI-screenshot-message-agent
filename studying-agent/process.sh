@@ -111,7 +111,7 @@ while :; do
     if ! wait_ready "$f"; then
       log "waiting for iCloud download: $base (will retry)"; continue
     fi
-    log "processing $base"
+    log "processing $base (version $(cat "$APP_DIR/VERSION" 2>/dev/null))"
     # stage a copy under a plain ASCII name: macOS screenshot names contain NBSP/decomposed
     # characters that Claude's Read tool cannot address
     ext=$(printf '%s' "${base##*.}" | tr -cd 'A-Za-z0-9' | tr 'A-Z' 'a-z'); [ -n "$ext" ] || ext=dat

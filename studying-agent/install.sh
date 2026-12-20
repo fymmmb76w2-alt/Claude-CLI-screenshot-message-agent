@@ -42,8 +42,8 @@ echo "Checking Claude CLI..."
 "$CLAUDE_BIN" -p "Reply with the single word: ok" >/dev/null 2>&1 || { echo "claude CLI is installed but not logged in. Run 'claude' once and log in."; exit 1; }
 mkdir -p "$APP" "$WATCH_DIR"
 chmod 700 "$APP"
-cp "$HERE/process.sh" "$HERE/notify.sh" "$HERE/send_imessage.applescript" "$HERE/notify_macos.applescript" "$HERE/uninstall.sh" "$APP/"
-chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh"
+cp "$HERE/process.sh" "$HERE/notify.sh" "$HERE/send_imessage.applescript" "$HERE/notify_macos.applescript" "$HERE/uninstall.sh" "$HERE/control.sh" "$APP/"
+chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh" "$APP/control.sh"
 if [ -n "$GUIDE_SRC" ]; then
   [ -f "$GUIDE_SRC" ] || { echo "guide file not found: $GUIDE_SRC (path is relative to the current folder)"; exit 1; }
   GUIDE_SRC="$(cd "$(dirname "$GUIDE_SRC")" && pwd)/$(basename "$GUIDE_SRC")"
@@ -86,6 +86,7 @@ cat > "$PLIST" <<P
 </dict></plist>
 P
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+launchctl enable "gui/$(id -u)/$LABEL" 2>/dev/null || true # a previous "off" disabled the label
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
 if has_backend ntfy; then

@@ -111,6 +111,7 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 | Reprocess a file | move it back from Downloads (the log line `done <name> -> <path>` shows where it went) into the watched folder |
 | Change delay | `SEND_DELAY=<seconds>` (iMessage, default 5) or `NOTIFY_DELAY=<seconds>` (other backends, default 1) in `<install dir>/config.env`; or pass it to `update.sh` |
 | Change notification backends | `NOTIFY=ntfy,macos ./update.sh <install dir>` (see Notifications) |
+| Turn off / on | `<install dir>/control.sh off`, `on`, `status` (off also survives reboot; settings are kept). The setup menu ends with an on/off panel; reopen only it with `./setup.sh --control [install dir]` |
 | Update | `./update.sh <install dir>` (fetches, shows the changed files, asks for confirmation, then reinstalls with the stored settings; `UPDATE_YES=1` skips the question) |
 | Limits | `MAX_ANSWER_LINES` (60), `MAX_ANSWER_BYTES` (12000), `MAX_FILE_BYTES` (20000000), `MAX_FILES_PER_RUN` (20), `CLAUDE_TIMEOUT` (300 s) in `<install dir>/config.env` |
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |

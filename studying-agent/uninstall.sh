@@ -7,6 +7,7 @@ LABEL=$(sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | tr -cd 'A-Za-z0-9.
 [ -n "$LABEL" ] || LABEL=com.studying-agent
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
+launchctl enable "gui/$(id -u)/$LABEL" 2>/dev/null
 rm -f "$PLIST"
-rm -rf "$APP/config.env" "$APP/process.sh" "$APP/notify.sh" "$APP/send_imessage.applescript" "$APP/notify_macos.applescript" "$APP/guide.md" "$APP/session.id" "$APP/session.sig" "$APP/handled.list" "$APP/VERSION" "$APP/lock" "$APP/stage"
+rm -rf "$APP/config.env" "$APP/process.sh" "$APP/notify.sh" "$APP/send_imessage.applescript" "$APP/notify_macos.applescript" "$APP/guide.md" "$APP/session.id" "$APP/session.sig" "$APP/handled.list" "$APP/VERSION" "$APP/control.sh" "$APP/lock" "$APP/stage"
 echo "removed $LABEL (logs kept in $APP)"

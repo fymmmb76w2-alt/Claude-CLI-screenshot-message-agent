@@ -1,14 +1,17 @@
 #!/bin/bash
 # Interactive setup wizard: coloured menus (keyboard AND mouse clicks), Finder folder picker, then runs install.sh.
 # usage: ./setup.sh [install dir (default ~/.studying-agent)]
+#        ./setup.sh --control [install dir]   skip the setup and open only the on/off panel
 # Keys: up/down (or k/j) or mouse wheel move, space or click toggles (multi-select), Enter or the Continue button confirms,
 #       a click on an entry in a single-choice menu selects it, q quits.
 # Environment: NO_MOUSE=1 keyboard only, SETUP_ASCII=1 plain symbols. Works with bash 3.2 (macOS default).
 # Mouse clicks need a terminal with mouse reporting (iTerm2, Terminal.app with View > Allow Mouse Reporting, Ghostty, kitty, ...).
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+ONLY_CONTROL=0; if [ "${1:-}" = "--control" ]; then ONLY_CONTROL=1; shift; fi
 APP="${1:-${APP:-$HOME/.studying-agent}}"
 INSTALL_CMD="${INSTALL_CMD:-$HERE/install.sh}"
+CONTROL_CMD="${CONTROL_CMD:-$HERE/control.sh}"
 TTY_IN="${SETUP_TTY:-/dev/tty}"
 if [ -r "$TTY_IN" ] && : <"$TTY_IN" 2>/dev/null; then INTERACTIVE=1; exec 3<"$TTY_IN"; else INTERACTIVE=0; exec 3<&0; fi
 MOUSE=1; [ "${NO_MOUSE:-}" = 1 ] && MOUSE=0; [ "$INTERACTIVE" = 0 ] && MOUSE=0
@@ -148,6 +151,30 @@ finder_pick() { # prints the chosen folder (no trailing slash) or nothing if can
   osascript -e 'on run argv' -e 'try' -e 'POSIX path of (choose folder with prompt "Select the folder the agent should watch" default location (POSIX file (item 1 of argv)))' -e 'end try' -e 'end run' -- "$start" 2>/dev/null | sed 's#/$##'
 }
 
+# ---------- agent on/off panel (stays open until you quit) ----------
+control_panel() {
+  local st
+  printf '\n'; rule
+  printf '  %sAgent control%s  %s(leave this open and turn the agent off when you are done studying)%s\n' "$BOLD" "$RST" "$DIM" "$RST"
+  rule
+  while :; do
+    if "$CONTROL_CMD" status "$APP" >/dev/null 2>&1; then
+      printf '\n  Status: %s%s ON %s  watching for new files\n' "$BTN" "" "$RST"
+      ITEMS=("Turn OFF" "Quit, leave it ON"); DESCS=("stop the agent now" "keep it running in the background")
+    else
+      printf '\n  Status: %s OFF %s  not watching\n' $'\033[48;5;240m\033[38;5;255m\033[1m' "$RST"
+      ITEMS=("Turn ON" "Quit, leave it OFF"); DESCS=("start the agent again" "stays stopped, also after reboot")
+    fi
+    MODE=single; CUR=0; run_menu
+    case "${ITEMS[$CUR]}" in
+      "Turn OFF") "$CONTROL_CMD" off "$APP";;
+      "Turn ON") "$CONTROL_CMD" on "$APP";;
+      *) st="$("$CONTROL_CMD" status "$APP" 2>&1)"; printf '  %s\n' "$st"; return 0;;
+    esac
+  done
+}
+if [ "$ONLY_CONTROL" = 1 ]; then control_panel; exit 0; fi
+
 printf '\n'; rule
 printf '  %s%sStudy agent setup%s\n  %sinstall folder: %s%s\n' "$BOLD" "$ACC" "$RST" "$DIM" "$APP" "$RST"
 rule
@@ -230,4 +257,5 @@ run_menu
 
 NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" \
   PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
-  "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE"
+  "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" || exit $?
+[ "$INTERACTIVE" = 1 ] && control_panel

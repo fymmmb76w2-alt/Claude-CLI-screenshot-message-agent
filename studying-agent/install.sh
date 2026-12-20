@@ -1,12 +1,34 @@
 #!/bin/bash
 # usage: ./install.sh +420XXXXXXXXX [/path/to/watch/folder] [/install/dir (default ~/.studying-agent)] [/path/to/guide.md]
+# notifications (environment variables, all optional; default NOTIFY=imessage, which needs the phone argument):
+#   NOTIFY=imessage,macos,ntfy,telegram,pushover   (comma separated)
+#   NTFY_TOPIC (generated if unset) NTFY_SERVER NTFY_PRIORITY NTFY_TOKEN
+#   TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID   PUSHOVER_TOKEN PUSHOVER_USER   MACOS_SOUND   NOTIFY_DELAY SEND_DELAY
+# example: NOTIFY=ntfy,macos ./install.sh "" "/folder" "/dir" guide.md
 set -eu
 [ "$(uname)" = Darwin ] || { echo "macOS required"; exit 1; }
 PHONE="${1:-}"; WATCH_DIR="${2:-}"; APP="${3:-$HOME/.studying-agent}"; GUIDE_SRC="${4:-}"
-[ -n "$PHONE" ] || read -r -p "iMessage recipient (e.g. +420123456789): " PHONE
+NOTIFY="${NOTIFY:-imessage}"; NOTIFY="${NOTIFY//[[:space:]]/}"
+has_backend() { case ",$NOTIFY," in *",$1,"*) return 0;; esac; return 1; }
+_n=0
+for _b in $(printf '%s' "$NOTIFY" | tr ',' ' '); do
+  case "$_b" in imessage|macos|ntfy|telegram|pushover) _n=$((_n+1));; *) echo "unknown NOTIFY backend '$_b' (use imessage,macos,ntfy,telegram,pushover)"; exit 1;; esac
+done
+[ "$_n" -gt 0 ] || { echo "NOTIFY is empty"; exit 1; }
+if has_backend imessage && [ -z "$PHONE" ]; then read -r -p "iMessage recipient (e.g. +420123456789): " PHONE; fi
 [ -n "$WATCH_DIR" ] || read -r -p "Folder to watch (full path): " WATCH_DIR
 PHONE="${PHONE//[[:space:]]/}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+if has_backend ntfy && [ -z "${NTFY_TOPIC:-}" ]; then
+  NTFY_TOPIC="studying-$( (openssl rand -hex 6 2>/dev/null || od -An -N6 -tx1 /dev/urandom | tr -d ' \n') | tr -d '\n')"
+  NTFY_TOPIC_GENERATED=1
+fi
+if has_backend telegram && { [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; }; then
+  echo "NOTIFY includes telegram: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID"; exit 1
+fi
+if has_backend pushover && { [ -z "${PUSHOVER_TOKEN:-}" ] || [ -z "${PUSHOVER_USER:-}" ]; }; then
+  echo "NOTIFY includes pushover: set PUSHOVER_TOKEN and PUSHOVER_USER"; exit 1
+fi
 LABEL="com.studying-agent.$(printf '%s' "$APP" | shasum | cut -c1-8)"
 CLAUDE_BIN="$(command -v claude || true)"
 [ -x "$CLAUDE_BIN" ] || { echo "claude CLI not found in PATH (install Claude Code and log in)"; exit 1; }
@@ -14,8 +36,8 @@ CLAUDE_BIN="$(command -v claude || true)"
 echo "Checking Claude CLI..."
 "$CLAUDE_BIN" -p "Reply with the single word: ok" >/dev/null 2>&1 || { echo "claude CLI is installed but not logged in. Run 'claude' once and log in."; exit 1; }
 mkdir -p "$APP" "$WATCH_DIR"
-cp "$HERE/process.sh" "$HERE/send_imessage.applescript" "$HERE/uninstall.sh" "$APP/"
-chmod +x "$APP/process.sh" "$APP/uninstall.sh"
+cp "$HERE/process.sh" "$HERE/notify.sh" "$HERE/send_imessage.applescript" "$HERE/notify_macos.applescript" "$HERE/uninstall.sh" "$APP/"
+chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh"
 GUIDE_LINE=""
 if [ -n "$GUIDE_SRC" ]; then
   [ -f "$GUIDE_SRC" ] || { echo "guide file not found: $GUIDE_SRC (path is relative to the current folder)"; exit 1; }
@@ -32,8 +54,13 @@ PHONE="$PHONE"
 CLAUDE_BIN="$CLAUDE_BIN"
 SEND_SCRIPT="$APP/send_imessage.applescript"
 LABEL="$LABEL"
+NOTIFY="$NOTIFY"
 $GUIDE_LINE
 CONF
+# optional notification settings (written with %q so tokens are quoted safely); config.env is chmod 600
+for _v in NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY; do
+  if [ -n "${!_v:-}" ]; then printf '%s=%q\n' "$_v" "${!_v}" >> "$APP/config.env"; fi
+done
 chmod 600 "$APP/config.env"
 
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -55,7 +82,17 @@ P
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 
-echo "Installed. Sending test message (approve the Automation prompt for Messages)..."
-osascript "$APP/send_imessage.applescript" "Study agent installed. Watching $WATCH_DIR" "$PHONE"
+if has_backend ntfy; then
+  echo
+  echo "ntfy: install the ntfy app on your phone (iOS App Store / Google Play), tap +, subscribe to topic:"
+  echo "    ${NTFY_TOPIC}"
+  [ -z "${NTFY_SERVER:-}" ] || echo "    (use another server: ${NTFY_SERVER})"
+  echo "  The topic name is the only secret: do not share it. Test notification follows."
+fi
+if has_backend macos; then echo "macos: if no banner appears, open System Settings > Notifications > Script Editor and allow notifications (and check Focus mode)."; fi
+echo
+echo "Installed. Sending test notification via: $NOTIFY$(has_backend imessage && echo " (approve the Automation prompt for Messages if asked)")..."
+bash "$APP/notify.sh" "Study agent installed. Watching $WATCH_DIR" || echo "WARNING: at least one notification backend failed, see above and $APP/agent.log"
 echo "Installed version: $VERSION (guide: ${GUIDE_SRC:-none})"
 echo "Log: $APP/agent.log"
+echo "Test a backend later: NOTIFY=ntfy bash $APP/notify.sh \"test\"   (or any of imessage,macos,ntfy,telegram,pushover)"

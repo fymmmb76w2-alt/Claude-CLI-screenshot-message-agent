@@ -22,9 +22,50 @@ Optional 4th argument: a guide `.md` (e.g. `guides/4EK610_Agent_Guide.md`) read 
 
 Arguments are optional; phone and watch folder are prompted if missing, install dir defaults to `~/.studying-agent`. Quote paths; do not backslash-escape them.
 
+## Notifications
+
+Why self-iMessage is silent: the agent sends through Messages.app on the Mac. If the recipient is your own Apple ID or number, the message comes from yourself, so Apple does not raise a notification on your other devices (it arrives, but without a banner or sound). That is why it only works when a friend's Mac sends to your phone. For studying alone, pick another backend.
+
+Backends are chosen with the `NOTIFY` variable (comma separated, default `imessage`, so existing installs behave exactly as before). Every line of the answer is delivered as its own notification, hard-split at 200 characters, on every selected backend. A backend that fails is logged and skipped, the others still deliver (ntfy, Telegram and Pushover retry once).
+
+| Backend | Phone push | Cost | Setup | What leaves the Mac | Notes |
+|---|---|---|---|---|---|
+| `macos` | no (banner on this Mac only) | free | none, allow Script Editor in System Settings > Notifications | nothing | works offline; you must be at the Mac; long text is truncated in the banner |
+| `ntfy` | yes (iOS/Android app) | free | install app, subscribe to the topic | answers go to the ntfy server (public ntfy.sh: topic is the only secret, unencrypted) | no account; public server limits: request burst then roughly 1 per 10 s per IP, plus a daily cap, so very long answers can hit HTTP 429 (logged) |
+| `telegram` | yes | free | create bot with @BotFather, get chat id | answers go to Telegram | 4096 chars per message, about 1 message/s per chat |
+| `pushover` | yes | one-time 4.99 USD per platform after 30-day trial | account + app token | answers go to Pushover | 10,000 messages/month per app, 1024 chars per message |
+| `imessage` | only when sent from another Mac/account | free | Messages signed in | Apple | silent when sending to yourself |
+| email to self | yes (Mail push) | free | needs SMTP credentials | answers go via your mail provider | not implemented here: slow, and tokens or app passwords are needed |
+| 2nd Apple ID / number | yes | a SIM or Apple ID | sign the Mac into iMessage with ID A and send to ID B | Apple | works with plain `imessage`, no code change: install with the other ID's number or email as the phone |
+
+Recommendation for studying alone: `NOTIFY=ntfy,macos`. ntfy gives a real push on the phone with no account, no cost and no second person, the macOS banner gives an instant local alert, and neither depends on Messages. Telegram is the next best (more setup, but private to your account). Use a self-hosted ntfy server or Telegram if the answers must not pass through a public server.
+
+Install examples (the positional arguments are unchanged; the phone can be `""` when `imessage` is not selected):
+
+```bash
+NOTIFY=ntfy,macos ./install.sh "" "/full/path/to/folder" "/full/path/to/install/dir" guides/4EK610_Agent_Guide.md
+NOTIFY=imessage,ntfy ./install.sh "+420XXXXXXXXX" "/full/path/to/folder"
+NOTIFY=telegram TELEGRAM_BOT_TOKEN=123:abc TELEGRAM_CHAT_ID=987654 ./install.sh "" "/full/path/to/folder"
+NOTIFY=ntfy NTFY_SERVER=https://ntfy.example.org NTFY_TOPIC=my-topic ./install.sh "" "/full/path/to/folder"
+```
+
+Settings: `NOTIFY`, `NTFY_TOPIC` (generated as `studying-<12 hex>` from `openssl rand` when ntfy is selected and it is unset; printed at the end of the install), `NTFY_SERVER` (default `https://ntfy.sh`), `NTFY_PRIORITY`, `NTFY_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `PUSHOVER_TOKEN`, `PUSHOVER_USER`, `MACOS_SOUND` (e.g. `Glass`), `SEND_DELAY` (iMessage, default 5 s), `NOTIFY_DELAY` (all other backends, default 1 s). They are stored in `<install dir>/config.env` (permissions 600, may contain tokens) and `update.sh` keeps them; to change them, run `NOTIFY=... ./update.sh <install dir>` (values given on the command line win over the stored ones).
+
+After installing with ntfy: install the ntfy app on your phone (App Store / Google Play), tap `+`, subscribe to the printed topic (for a self-hosted server use "Use another server"), and allow notifications. The install then sends a test notification through every enabled backend.
+
+Test any backend at any time (uses the stored config, environment variables override it):
+
+```bash
+bash <install dir>/notify.sh "test"                     # all configured backends
+NOTIFY=macos bash <install dir>/notify.sh "test"        # banner only
+NOTIFY=ntfy bash <install dir>/notify.sh "test"         # ntfy only (also telegram, pushover, imessage)
+```
+
+Privacy: on the public ntfy.sh server anyone who knows the topic can read the answers and publish to it, so keep the generated topic secret and do not paste it anywhere. The text of every answer line is sent to the server. A self-hosted ntfy server keeps the text on your own machine (the ntfy.sh upstream is then only used to wake the iOS app). Nothing is sent to ntfy, Telegram or Pushover unless that backend is in `NOTIFY`. Tokens live only in `config.env` and are not printed in the log.
+
 ## One-time permissions
 
-1. Approve the Automation prompt (allow control of Messages) when the test message is sent.
+1. `imessage` only: approve the Automation prompt (allow control of Messages) when the test message is sent. `macos` only: allow notifications for Script Editor (System Settings > Notifications) after the first test banner.
 2. System Settings → Privacy & Security → Full Disk Access → `+` → Cmd+Shift+G → `/bin/bash` → enable.
 3. iCloud Drive folders: right-click the folder in Finder → Keep Downloaded.
 
@@ -48,7 +89,8 @@ Expected: `processing test.txt`, `done test.txt`, and one iMessage `1 - Paris`.
 | Agent state | `launchctl list \| grep studying-agent` |
 | Run now | `bash <install dir>/process.sh` |
 | Change model | add `MODEL=<model-id>` to `<install dir>/config.env` (default `claude-opus-5-5`; reinstall resets it) |
-| Change delay | add `SEND_DELAY=<seconds>` to `<install dir>/config.env` (default 5; reinstall resets it) |
+| Change delay | `SEND_DELAY=<seconds>` (iMessage, default 5) or `NOTIFY_DELAY=<seconds>` (other backends, default 1) in `<install dir>/config.env`; or pass it to `update.sh` |
+| Change notification backends | `NOTIFY=ntfy,macos ./update.sh <install dir>` (see Notifications) |
 | Update | `./update.sh <install dir>` (pulls, then reinstalls with the stored settings) |
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |
 | Change phone/folder | rerun `./install.sh` with new values |
@@ -58,7 +100,9 @@ Expected: `processing test.txt`, `done test.txt`, and one iMessage `1 - Paris`.
 
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
 - `process.sh`: evaluates new files and sends answers
+- `notify.sh`: pluggable notifier (imessage, macos, ntfy, telegram, pushover), also runnable on its own to test
 - `send_imessage.applescript`: sends one iMessage
+- `notify_macos.applescript`: shows one macOS banner (text and title via argv)
 - `uninstall.sh`: removes agent and config
 
 Config lives in `<install dir>/config.env` (permissions 600). The repository contains no phone numbers or paths.

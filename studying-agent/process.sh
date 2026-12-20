@@ -1,18 +1,19 @@
 #!/bin/bash
-# Evaluates new files in $WATCH_DIR with Claude and iMessages the answers.
+# Evaluates new files in $WATCH_DIR with Claude and sends the answers (iMessage and/or other notifiers, see notify.sh).
 set -u
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONF="${STUDY_AGENT_CONF:-$APP_DIR/config.env}"
 # shellcheck disable=SC1090
 source "$CONF"
-: "${WATCH_DIR:?}" "${PHONE:?}" "${CLAUDE_BIN:?}" "${SEND_SCRIPT:?}"
+: "${WATCH_DIR:?}" "${CLAUDE_BIN:?}"
 
 LOG="$APP_DIR/agent.log"
 LOCK="$APP_DIR/lock"
 DONE="$WATCH_DIR/.processed"
 FAILED="$WATCH_DIR/.failed"
 STAGE="$APP_DIR/stage"
-SEND="${SEND_CMD:-osascript $SEND_SCRIPT}"
+# shellcheck disable=SC1091
+source "$APP_DIR/notify.sh" # notify_text: delivers through every backend listed in $NOTIFY (default imessage)
 mkdir -p "$(dirname "$LOG")"
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
 # macOS privacy (TCC) blocks launchd-spawned bash from ~/Documents without Full Disk Access
@@ -49,14 +50,8 @@ wait_ready() {
   return 1
 }
 
-send() { # one iMessage per non-empty line, 5s apart
-  local line first=1
-  while IFS= read -r line || [ -n "$line" ]; do
-    [ -n "${line//[[:space:]]/}" ] || continue
-    [ "$first" = 1 ] || sleep "${SEND_DELAY:-5}"
-    first=0
-    $SEND "$line" "$PHONE" >> "$LOG" 2>&1
-  done < <(printf '%s\n' "$1" | fold -s -w 200) # hard limit: no message longer than 200 characters (longer lines are split)
+send() { # one notification per non-empty line (backends, delays and the 200-char split live in notify.sh)
+  notify_text "$1"
 }
 
 PROMPT_TPL='Read the file at: %s

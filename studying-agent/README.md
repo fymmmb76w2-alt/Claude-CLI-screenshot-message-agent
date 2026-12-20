@@ -8,7 +8,24 @@ Watches a folder on a Mac. For each new file, Claude answers the questions in it
 - Claude Code CLI installed and logged in (`claude` works in Terminal)
 - git (and `gh auth login` or a personal access token if the repository is private)
 
-## Install
+## Interactive setup (recommended)
+
+```bash
+cd quiz.me/studying-agent
+git pull origin claude/funny-pasteur-p7faj7
+./setup.sh
+```
+
+`./install.sh` with no arguments starts the same menu. The wizard asks, one step at a time:
+
+1. **Delivery method(s):** macOS banner, ntfy phone push, iMessage, Telegram, Pushover (up/down to move, space to toggle, Enter to confirm).
+2. **Folder to watch:** choose it in a Finder window, type the path, or keep the current one.
+3. **Tutor guide:** pick one of the files in `guides/`, or none.
+4. **Details** for the chosen methods (phone number, ntfy topic, bot tokens), then a summary and a confirmation before it installs.
+
+Re-run `./setup.sh` any time to change settings; the current values are the defaults. `./setup.sh <install dir>` targets another install folder (default `~/.studying-agent`). Without a terminal it falls back to numbered prompts.
+
+## Install without the menu
 
 ```bash
 git clone https://github.com/fymmmb76w2-alt/quiz.me.git
@@ -101,6 +118,7 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 
 ## Files
 
+- `setup.sh`: interactive menu (delivery, Finder folder picker, guide) that calls install.sh
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
 - `process.sh`: evaluates new files and sends answers
 - `notify.sh`: pluggable notifier (imessage, macos, ntfy, telegram, pushover), also runnable on its own to test

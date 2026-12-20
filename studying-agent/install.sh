@@ -6,6 +6,8 @@
 #   TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID   PUSHOVER_TOKEN PUSHOVER_USER   MACOS_SOUND   NOTIFY_DELAY SEND_DELAY
 # example: NOTIFY=ntfy,macos ./install.sh "" "/folder" "/dir" guide.md
 set -eu
+# no arguments in a terminal: start the interactive menu
+if [ "$#" -eq 0 ] && [ -t 0 ]; then exec "$(cd "$(dirname "$0")" && pwd)/setup.sh"; fi
 [ "$(uname)" = Darwin ] || { echo "macOS required"; exit 1; }
 PHONE="${1:-}"; WATCH_DIR="${2:-}"; APP="${3:-$HOME/.studying-agent}"; GUIDE_SRC="${4:-}"
 NOTIFY="${NOTIFY:-imessage}"; NOTIFY="${NOTIFY//[[:space:]]/}"

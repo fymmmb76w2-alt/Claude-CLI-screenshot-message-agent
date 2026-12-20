@@ -1,19 +1,31 @@
 #!/bin/bash
-# Interactive setup wizard: menus in the terminal, Finder folder picker, then runs install.sh.
+# Interactive setup wizard: coloured menus (keyboard AND mouse clicks), Finder folder picker, then runs install.sh.
 # usage: ./setup.sh [install dir (default ~/.studying-agent)]
-# Keys: up/down (or k/j) move, space toggles (multi-select), Enter confirms, q quits.
-# Works with bash 3.2 (macOS default). Re-run it any time to change settings; existing values are the defaults.
+# Keys: up/down (or k/j) or mouse wheel move, space or click toggles (multi-select), Enter or the Continue button confirms,
+#       a click on an entry in a single-choice menu selects it, q quits.
+# Environment: NO_MOUSE=1 keyboard only, SETUP_ASCII=1 plain symbols. Works with bash 3.2 (macOS default).
+# Mouse clicks need a terminal with mouse reporting (iTerm2, Terminal.app with View > Allow Mouse Reporting, Ghostty, kitty, ...).
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="${1:-${APP:-$HOME/.studying-agent}}"
 INSTALL_CMD="${INSTALL_CMD:-$HERE/install.sh}"
 TTY_IN="${SETUP_TTY:-/dev/tty}"
 if [ -r "$TTY_IN" ] && : <"$TTY_IN" 2>/dev/null; then INTERACTIVE=1; exec 3<"$TTY_IN"; else INTERACTIVE=0; exec 3<&0; fi
+MOUSE=1; [ "${NO_MOUSE:-}" = 1 ] && MOUSE=0; [ "$INTERACTIVE" = 0 ] && MOUSE=0
 
-B=$'\033[1m'; D=$'\033[2m'; R=$'\033[0m'
-cleanup() { printf '\033[?25h'; }
+# ---------- look ----------
+if [ "${SETUP_ASCII:-}" = 1 ]; then PTR=">"; ON="(x)"; OFF="( )"; DOT="*"; DOT0="-"; RULE="-"; else PTR="❯"; ON="◉"; OFF="○"; DOT="●"; DOT0="○"; RULE="━"; fi
+RST=$'\033[0m'; BOLD=$'\033[1m'; DIM=$'\033[2m'
+ACC=$'\033[38;5;75m'; OKC=$'\033[38;5;114m'; SELBG=$'\033[48;5;238m'; BTN=$'\033[48;5;75m\033[38;5;16m\033[1m'
+cleanup() { printf '\033[?25h'; [ "$MOUSE" = 1 ] && printf '\033[?1000l\033[?1006l'; }
 trap cleanup EXIT
 trap 'printf "\n"; exit 130' INT
+
+rule() { local i s=""; for ((i = 0; i < 60; i++)); do s="$s$RULE"; done; printf '%s%s%s\n' "$ACC" "$s" "$RST"; }
+step() { # step N "title"
+  local i d=""; for ((i = 1; i <= 4; i++)); do if [ "$i" -le "$1" ]; then d="$d$DOT "; else d="$d$DOT0 "; fi; done
+  printf '\n  %s%s%s %sStep %s of 4%s  %s%s%s\n' "$ACC" "$d" "$RST" "$DIM" "$1" "$RST" "$BOLD" "$2" "$RST"
+}
 
 # ---------- current settings (defaults) ----------
 CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""
@@ -27,19 +39,33 @@ if [ -f "$APP/config.env" ]; then
 fi
 
 # ---------- menu engine ----------
-# set before calling: MODE (single|multi), TITLE, ITEMS (array), CHECKED (array of 0/1, multi), CUR (start index)
+# set before calling: MODE (single|multi), ITEMS, DESCS (parallel arrays), CHECKED (0/1 per item, multi), CUR (start index)
+pad() { printf '%-24s' "$1"; }
 draw_menu() {
-  local i mark
-  for ((i = 0; i < ${#ITEMS[@]}; i++)); do
-    mark=""
-    if [ "$MODE" = multi ]; then if [ "${CHECKED[$i]}" = 1 ]; then mark="[x] "; else mark="[ ] "; fi; fi
-    if [ "$i" = "$CUR" ]; then printf '\033[2K\r \033[7m> %s%s\033[0m\n' "$mark" "${ITEMS[$i]}"
-    else printf '\033[2K\r   %s%s\n' "$mark" "${ITEMS[$i]}"; fi
+  local i n=${#ITEMS[@]} mark
+  for ((i = 0; i < n; i++)); do
+    if [ "$MODE" = multi ]; then if [ "${CHECKED[$i]}" = 1 ]; then mark="${OKC}${ON}${RST}"; else mark="${DIM}${OFF}${RST}"; fi; else mark=""; fi
+    if [ "$i" = "$CUR" ]; then
+      printf '\033[2K\r%s  %s%s%s%s %s %s%s%s%s%s\033[K%s\n' "$SELBG" "$ACC" "$PTR" "$RST" "$SELBG" "$mark$SELBG" "$BOLD" "$(pad "${ITEMS[$i]}")" "$RST$SELBG$DIM" "${DESCS[$i]}" "" "$RST"
+    else
+      printf '\033[2K\r    %s %s %s%s%s\n' "" "$mark" "$(pad "${ITEMS[$i]}")" "$DIM" "${DESCS[$i]}$RST"
+    fi
   done
+  if [ "$MODE" = multi ]; then printf '\033[2K\r\n\033[2K\r          %s  Continue  %s\n' "$BTN" "$RST"; fi
 }
-run_menu() {
-  local n=${#ITEMS[@]} key seq i
-  printf '\n%s%s%s\n' "$B" "$TITLE" "$R"
+menu_height() { local h=${#ITEMS[@]}; [ "$MODE" = multi ] && h=$((h + 2)); echo "$h"; }
+cursor_row() { # prints the terminal row of the cursor (asked once per menu, right after the first draw)
+  local c buf="" rx='\[([0-9]+);[0-9]+$'
+  printf '\033[6n' > "$TTY_IN"
+  while IFS= read -rsn1 -t 1 c <&3; do buf="$buf$c"; [ "$c" = R ] && break; done
+  buf="${buf%R}"; [[ "$buf" =~ $rx ]] && echo "${BASH_REMATCH[1]}"
+}
+release() { # swallow the mouse-button release that follows a click, so it is not typed into the next prompt
+  local c; while IFS= read -rsn1 -t 1 c <&3; do [ "$c" = m ] && break; done
+}
+run_menu() { # sets CUR (and CHECKED)
+  local n=${#ITEMS[@]} key seq b y i h top row
+  h=$(menu_height)
   if [ "$INTERACTIVE" = 0 ]; then # no terminal: numbered prompt
     for ((i = 0; i < n; i++)); do printf '  %d) %s\n' $((i + 1)) "${ITEMS[$i]}"; done
     if [ "$MODE" = multi ]; then
@@ -51,32 +77,62 @@ run_menu() {
     fi
     return 0
   fi
-  if [ "$MODE" = multi ]; then printf '%s up/down move, space toggles, Enter confirms%s\n' "$D" "$R"
-  else printf '%s up/down move, Enter selects%s\n' "$D" "$R"; fi
+  if [ "$MOUSE" = 1 ]; then
+    if [ "$MODE" = multi ]; then printf '  %sClick to toggle, or use up/down and space. Enter or the button continues.%s\n' "$DIM" "$RST"
+    else printf '  %sClick an entry, or use up/down and Enter.%s\n' "$DIM" "$RST"; fi
+    printf '\033[?1000h\033[?1006h'
+  else
+    if [ "$MODE" = multi ]; then printf '  %sUp/down moves, space toggles, Enter continues.%s\n' "$DIM" "$RST"
+    else printf '  %sUp/down moves, Enter selects.%s\n' "$DIM" "$RST"; fi
+  fi
   printf '\033[?25l'; draw_menu
+  top=""; if [ "$MOUSE" = 1 ]; then row="$(cursor_row)"; [ -n "$row" ] && top=$((row - h)); fi
   while :; do
     IFS= read -rsn1 key <&3 || { printf '\033[?25h'; exit 1; }
     case "$key" in
-      $'\033') read -rsn2 -t 1 seq <&3
-        case "$seq" in '[A') [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));; '[B') [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));; esac;;
+      $'\033')
+        read -rsn1 -t 1 seq <&3
+        if [ "$seq" = "[" ]; then
+          read -rsn1 -t 1 seq <&3
+          case "$seq" in
+            A) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
+            B) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
+            "<") # SGR mouse: b;x;y then M (press) or m (release)
+              seq=""; while IFS= read -rsn1 -t 1 key <&3; do case "$key" in M|m) break;; *) seq="$seq$key";; esac; done
+              b="${seq%%;*}"; y="${seq##*;}"
+              if [ "$key" = M ] && [ -n "$top" ]; then
+                case "$b" in
+                  64) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
+                  65) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
+                  0)
+                    i=$((y - top))
+                    if [ "$i" -ge 0 ] && [ "$i" -lt "$n" ]; then
+                      CUR=$i
+                      if [ "$MODE" = multi ]; then if [ "${CHECKED[$i]}" = 1 ]; then CHECKED[$i]=0; else CHECKED[$i]=1; fi; else release; break; fi
+                    elif [ "$MODE" = multi ] && [ "$i" -eq $((n + 1)) ]; then release; break; fi;;
+                esac
+              fi;;
+          esac
+        fi;;
       k) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
       j) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
       ' ') if [ "$MODE" = multi ]; then if [ "${CHECKED[$CUR]}" = 1 ]; then CHECKED[$CUR]=0; else CHECKED[$CUR]=1; fi; fi;;
       q) printf '\033[?25h\nCancelled.\n'; exit 130;;
       '') break;;
     esac
-    printf '\033[%dA' "$n"; draw_menu
+    printf '\033[%dA' "$h"; draw_menu
   done
-  printf '\033[?25h'
+  printf '\033[?25h'; [ "$MOUSE" = 1 ] && printf '\033[?1000l\033[?1006l'
+  printf '\033[%dA' "$h"; draw_menu # final frame stays on screen
 }
 ask() { # ask "Prompt" "default" -> REPLY_VAL
   local p="$1" d="$2" v
-  if [ -n "$d" ]; then printf '%s [%s]: ' "$p" "$d"; else printf '%s: ' "$p"; fi
+  if [ -n "$d" ]; then printf '  %s %s[%s]%s: ' "$p" "$DIM" "$d" "$RST"; else printf '  %s: ' "$p"; fi
   IFS= read -r v <&3; REPLY_VAL="${v:-$d}"
 }
 ask_secret() { # ask_secret "Prompt" "default" -> REPLY_VAL (input hidden; Enter keeps default)
   local p="$1" d="$2" v
-  if [ -n "$d" ]; then printf '%s [Enter keeps the saved value]: ' "$p"; else printf '%s: ' "$p"; fi
+  if [ -n "$d" ]; then printf '  %s %s[Enter keeps the saved value]%s: ' "$p" "$DIM" "$RST"; else printf '  %s: ' "$p"; fi
   if [ "$INTERACTIVE" = 1 ]; then IFS= read -rs v <&3; printf '\n'; else IFS= read -r v <&3; fi
   REPLY_VAL="${v:-$d}"
 }
@@ -89,12 +145,16 @@ finder_pick() { # prints the chosen folder (no trailing slash) or nothing if can
   osascript -e 'try' -e "POSIX path of (choose folder with prompt \"Select the folder the agent should watch\"$loc)" -e 'end try' 2>/dev/null | sed 's#/$##'
 }
 
-printf '%sStudy agent setup%s   (install folder: %s)\n' "$B" "$R" "$APP"
+printf '\n'; rule
+printf '  %s%sStudy agent setup%s\n  %sinstall folder: %s%s\n' "$BOLD" "$ACC" "$RST" "$DIM" "$APP" "$RST"
+rule
 
 # ---------- 1. notification delivery ----------
 NKEYS=(macos ntfy imessage telegram pushover)
-MODE=multi; TITLE="1/4  How should answers be delivered?"
-ITEMS=("macOS banner on this computer" "Phone push via ntfy (free app, no account)" "iMessage" "Telegram bot" "Pushover")
+step 1 "How should answers be delivered?"
+MODE=multi
+ITEMS=("macOS banner" "ntfy phone push" "iMessage" "Telegram bot" "Pushover")
+DESCS=("on this computer only" "free app, no account" "to a phone number" "your own bot" "paid app, one-time")
 CHECKED=(0 0 0 0 0)
 for ((i = 0; i < 5; i++)); do case ",$CUR_NOTIFY," in *",${NKEYS[$i]},"*) CHECKED[$i]=1;; esac; done
 CUR=0
@@ -103,61 +163,67 @@ while :; do
   NOTIFY=""
   for ((i = 0; i < 5; i++)); do [ "${CHECKED[$i]}" = 1 ] && NOTIFY="${NOTIFY:+$NOTIFY,}${NKEYS[$i]}"; done
   [ -n "$NOTIFY" ] && break
-  printf 'Select at least one delivery method.\n'; CUR=0
+  printf '  Select at least one delivery method.\n'; CUR=0
 done
-printf 'Selected: %s\n' "$NOTIFY"
 
 # ---------- 2. folder to watch ----------
-MODE=single; TITLE="2/4  Which folder should the agent watch?"
-ITEMS=("Choose in Finder" "Type the path")
-[ -n "$CUR_WATCH" ] && ITEMS=("Keep current: $CUR_WATCH" "${ITEMS[@]}")
+step 2 "Which folder should the agent watch?"
+MODE=single
+ITEMS=("Choose in Finder" "Type the path"); DESCS=("opens a Finder window" "paste or type it")
+if [ -n "$CUR_WATCH" ]; then ITEMS=("Keep current" "${ITEMS[@]}"); DESCS=("$CUR_WATCH" "${DESCS[@]}"); fi
 CUR=0; run_menu
 WATCH_DIR=""
 case "${ITEMS[$CUR]}" in
-  Keep\ current:*) WATCH_DIR="$CUR_WATCH";;
+  "Keep current") WATCH_DIR="$CUR_WATCH";;
   "Choose in Finder")
-    printf 'A Finder window is opening...\n'
+    printf '  A Finder window is opening...\n'
     WATCH_DIR="$(finder_pick "$CUR_WATCH")"
-    [ -n "$WATCH_DIR" ] || printf 'No folder chosen.\n';;
+    [ -n "$WATCH_DIR" ] || printf '  No folder chosen.\n';;
 esac
 while [ -z "$WATCH_DIR" ]; do
   ask "Full folder path" "$CUR_WATCH"; WATCH_DIR="${REPLY_VAL%/}"
   case "$WATCH_DIR" in "~"*) WATCH_DIR="$HOME${WATCH_DIR#\~}";; esac
 done
-printf 'Watching: %s\n' "$WATCH_DIR"
+printf '  %sWatching:%s %s\n' "$OKC" "$RST" "$WATCH_DIR"
 
 # ---------- 3. guide ----------
-MODE=single; TITLE="3/4  Which tutor guide should the agent load?"
-ITEMS=(); GUIDE_PATHS=(); CUR=0; i=0
+step 3 "Which tutor guide should the agent load?"
+MODE=single
+ITEMS=(); DESCS=(); GUIDE_PATHS=(); CUR=0; i=0
 for g in "$HERE"/guides/*.md; do
   [ -f "$g" ] || continue
-  ITEMS[$i]="$(basename "$g")"; GUIDE_PATHS[$i]="$g"
+  ITEMS[$i]="$(basename "$g" .md | sed 's/_Agent_Guide//')"; DESCS[$i]="$(basename "$g")"; GUIDE_PATHS[$i]="$g"
   [ "$(basename "$CUR_GUIDE_SRC")" = "$(basename "$g")" ] && CUR=$i
   i=$((i + 1))
 done
-ITEMS[$i]="No guide"; GUIDE_PATHS[$i]=""
+ITEMS[$i]="No guide"; DESCS[$i]="plain answers, no course context"; GUIDE_PATHS[$i]=""
 [ -z "$CUR_GUIDE_SRC" ] && [ -f "$APP/config.env" ] && CUR=$i
 run_menu
-GUIDE="${GUIDE_PATHS[$CUR]}"
-printf 'Guide: %s\n' "${ITEMS[$CUR]}"
+GUIDE="${GUIDE_PATHS[$CUR]}"; GUIDE_NAME="${ITEMS[$CUR]}"
 
-# ---------- 4. credentials for the chosen methods ----------
-printf '\n%s4/4  Delivery details%s\n' "$B" "$R"
+# ---------- 4. details for the chosen methods ----------
+step 4 "Delivery details"
 PHONE=""; TOPIC="$CUR_TOPIC"; TG_TOKEN="$CUR_TG_TOKEN"; TG_CHAT="$CUR_TG_CHAT"; PO_TOKEN="$CUR_PO_TOKEN"; PO_USER="$CUR_PO_USER"
-case ",$NOTIFY," in *",imessage,"*) ask "iMessage recipient (phone number with country code)" "$CUR_PHONE"; PHONE="${REPLY_VAL//[[:space:]]/}";; esac
-case ",$NOTIFY," in *",ntfy,"*) ask "ntfy topic (Enter = generate a random private one)" "$CUR_TOPIC"; TOPIC="$REPLY_VAL";; esac
-case ",$NOTIFY," in *",telegram,"*)
+NEED=0
+case ",$NOTIFY," in *",imessage,"*) NEED=1; ask "iMessage recipient (phone number with country code)" "$CUR_PHONE"; PHONE="${REPLY_VAL//[[:space:]]/}";; esac
+case ",$NOTIFY," in *",ntfy,"*) NEED=1; ask "ntfy topic (Enter = generate a random private one)" "$CUR_TOPIC"; TOPIC="$REPLY_VAL";; esac
+case ",$NOTIFY," in *",telegram,"*) NEED=1
   ask_secret "Telegram bot token" "$CUR_TG_TOKEN"; TG_TOKEN="$REPLY_VAL"
   ask "Telegram chat id" "$CUR_TG_CHAT"; TG_CHAT="$REPLY_VAL";; esac
-case ",$NOTIFY," in *",pushover,"*)
+case ",$NOTIFY," in *",pushover,"*) NEED=1
   ask_secret "Pushover application token" "$CUR_PO_TOKEN"; PO_TOKEN="$REPLY_VAL"
   ask_secret "Pushover user key" "$CUR_PO_USER"; PO_USER="$REPLY_VAL";; esac
+[ "$NEED" = 0 ] && printf '  %sNothing more to enter for the selected methods.%s\n' "$DIM" "$RST"
 
-# ---------- summary ----------
-printf '\n%sSummary%s\n  Delivery:  %s\n  Folder:    %s\n  Guide:     %s\n  Install folder: %s\n' "$B" "$R" "$NOTIFY" "$WATCH_DIR" "${ITEMS[$CUR]}" "$APP"
-[ -n "$PHONE" ] && printf '  iMessage:  %s\n' "$PHONE"
-ask "Install now? (y/n)" "y"
-case "$REPLY_VAL" in y|Y|yes|YES) ;; *) printf 'Nothing changed.\n'; exit 0;; esac
+# ---------- summary + confirm ----------
+printf '\n'; rule
+printf '  %sSummary%s\n' "$BOLD" "$RST"
+printf '  %-16s %s\n' "Delivery" "$NOTIFY" "Folder" "$WATCH_DIR" "Guide" "$GUIDE_NAME" "Install folder" "$APP"
+[ -n "$PHONE" ] && printf '  %-16s %s\n' "iMessage to" "$PHONE"
+rule
+MODE=single; ITEMS=("Install now" "Cancel"); DESCS=("apply these settings" "change nothing"); CUR=0
+run_menu
+[ "$CUR" = 0 ] || { printf '  Nothing changed.\n'; exit 0; }
 
 NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" \
   PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \

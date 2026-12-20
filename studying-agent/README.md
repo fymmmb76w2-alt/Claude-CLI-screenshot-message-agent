@@ -16,7 +16,7 @@ git pull origin claude/funny-pasteur-p7faj7
 ./setup.sh
 ```
 
-`./install.sh` with no arguments starts the same menu. The wizard asks, one step at a time:
+`./install.sh` with no arguments starts the same menu. The menus are coloured and work with the keyboard (up/down, space, Enter) **and the mouse**: click an entry to toggle or select it, click the Continue button, scroll with the wheel. Mouse clicks need a terminal with mouse reporting (iTerm2, Ghostty, kitty, or Terminal.app with View > Allow Mouse Reporting enabled); `NO_MOUSE=1 ./setup.sh` forces keyboard only and `SETUP_ASCII=1` uses plain symbols. The wizard asks, one step at a time:
 
 1. **Delivery method(s):** macOS banner, ntfy phone push, iMessage, Telegram, Pushover (up/down to move, space to toggle, Enter to confirm).
 2. **Folder to watch:** choose it in a Finder window, type the path, or keep the current one.

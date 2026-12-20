@@ -6,6 +6,7 @@
 #   TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID   PUSHOVER_TOKEN PUSHOVER_USER   MACOS_SOUND   NOTIFY_DELAY SEND_DELAY
 # example: NOTIFY=ntfy,macos ./install.sh "" "/folder" "/dir" guide.md
 set -eu
+umask 077 # config, logs and plist are owner-only
 # no arguments in a terminal: start the interactive menu
 if [ "$#" -eq 0 ] && [ -t 0 ]; then exec "$(cd "$(dirname "$0")" && pwd)/setup.sh"; fi
 [ "$(uname)" = Darwin ] || { echo "macOS required"; exit 1; }
@@ -20,11 +21,13 @@ done
 if has_backend imessage && [ -z "$PHONE" ]; then read -r -p "iMessage recipient (e.g. +420123456789): " PHONE; fi
 [ -n "$WATCH_DIR" ] || read -r -p "Folder to watch (full path): " WATCH_DIR
 PHONE="${PHONE//[[:space:]]/}"
+case "$WATCH_DIR$APP$PHONE" in *$'\n'*) echo "newlines are not allowed in the folder, install dir or phone number"; exit 1;; esac
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if has_backend ntfy && [ -z "${NTFY_TOPIC:-}" ]; then
-  NTFY_TOPIC="studying-$( (openssl rand -hex 6 2>/dev/null || od -An -N6 -tx1 /dev/urandom | tr -d ' \n') | tr -d '\n')"
+  NTFY_TOPIC="studying-$( (openssl rand -hex 16 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \n') | tr -d '\n')"
   NTFY_TOPIC_GENERATED=1
 fi
+case "${NTFY_SERVER:-https://}" in https://*) ;; *) [ "${NTFY_ALLOW_HTTP:-}" = 1 ] || { echo "NTFY_SERVER must start with https:// (answers and tokens would travel unencrypted); set NTFY_ALLOW_HTTP=1 to override"; exit 1; };; esac
 if has_backend telegram && { [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; }; then
   echo "NOTIFY includes telegram: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID"; exit 1
 fi
@@ -38,47 +41,48 @@ CLAUDE_BIN="$(command -v claude || true)"
 echo "Checking Claude CLI..."
 "$CLAUDE_BIN" -p "Reply with the single word: ok" >/dev/null 2>&1 || { echo "claude CLI is installed but not logged in. Run 'claude' once and log in."; exit 1; }
 mkdir -p "$APP" "$WATCH_DIR"
+chmod 700 "$APP"
 cp "$HERE/process.sh" "$HERE/notify.sh" "$HERE/send_imessage.applescript" "$HERE/notify_macos.applescript" "$HERE/uninstall.sh" "$APP/"
 chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh"
-GUIDE_LINE=""
 if [ -n "$GUIDE_SRC" ]; then
   [ -f "$GUIDE_SRC" ] || { echo "guide file not found: $GUIDE_SRC (path is relative to the current folder)"; exit 1; }
   GUIDE_SRC="$(cd "$(dirname "$GUIDE_SRC")" && pwd)/$(basename "$GUIDE_SRC")"
   cp "$GUIDE_SRC" "$APP/guide.md"
-  GUIDE_LINE="GUIDE_FILE=\"$APP/guide.md\"
-GUIDE_SRC=\"$GUIDE_SRC\""
 fi
 VERSION="$(git -C "$HERE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 printf '%s' "$VERSION" > "$APP/VERSION"
-cat > "$APP/config.env" <<CONF
-WATCH_DIR="$WATCH_DIR"
-PHONE="$PHONE"
-CLAUDE_BIN="$CLAUDE_BIN"
-SEND_SCRIPT="$APP/send_imessage.applescript"
-LABEL="$LABEL"
-NOTIFY="$NOTIFY"
-$GUIDE_LINE
-CONF
+# every value is written with %q: config.env is sourced by bash, so a folder named x$(cmd) must stay inert text
+install -m 600 /dev/null "$APP/config.env"
+{
+  printf 'WATCH_DIR=%q\n' "$WATCH_DIR"
+  printf 'PHONE=%q\n' "$PHONE"
+  printf 'CLAUDE_BIN=%q\n' "$CLAUDE_BIN"
+  printf 'SEND_SCRIPT=%q\n' "$APP/send_imessage.applescript"
+  printf 'LABEL=%q\n' "$LABEL"
+  printf 'NOTIFY=%q\n' "$NOTIFY"
+  if [ -n "$GUIDE_SRC" ]; then printf 'GUIDE_FILE=%q\n' "$APP/guide.md"; printf 'GUIDE_SRC=%q\n' "$GUIDE_SRC"; fi
+} > "$APP/config.env"
 # optional notification settings (written with %q so tokens are quoted safely); config.env is chmod 600
 for _v in NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY; do
   if [ -n "${!_v:-}" ]; then printf '%s=%q\n' "$_v" "${!_v}" >> "$APP/config.env"; fi
 done
 chmod 600 "$APP/config.env"
 
+xe() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; } # XML-escape values placed in the plist
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 cat > "$PLIST" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
  <key>Label</key><string>$LABEL</string>
- <key>ProgramArguments</key><array><string>/bin/bash</string><string>$APP/process.sh</string></array>
- <key>WatchPaths</key><array><string>$WATCH_DIR</string></array>
+ <key>ProgramArguments</key><array><string>/bin/bash</string><string>$(xe "$APP")/process.sh</string></array>
+ <key>WatchPaths</key><array><string>$(xe "$WATCH_DIR")</string></array>
  <key>RunAtLoad</key><true/>
  <key>StartInterval</key><integer>60</integer>
  <key>ThrottleInterval</key><integer>10</integer>
- <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(dirname "$CLAUDE_BIN"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
- <key>StandardOutPath</key><string>$APP/launchd.out</string>
- <key>StandardErrorPath</key><string>$APP/launchd.err</string>
+ <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(xe "$(dirname "$CLAUDE_BIN")"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+ <key>StandardOutPath</key><string>$(xe "$APP")/launchd.out</string>
+ <key>StandardErrorPath</key><string>$(xe "$APP")/launchd.err</string>
 </dict></plist>
 P
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true

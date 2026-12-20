@@ -111,7 +111,8 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 | Reprocess a file | move it back from Downloads (the log line `done <name> -> <path>` shows where it went) into the watched folder |
 | Change delay | `SEND_DELAY=<seconds>` (iMessage, default 5) or `NOTIFY_DELAY=<seconds>` (other backends, default 1) in `<install dir>/config.env`; or pass it to `update.sh` |
 | Change notification backends | `NOTIFY=ntfy,macos ./update.sh <install dir>` (see Notifications) |
-| Update | `./update.sh <install dir>` (pulls, then reinstalls with the stored settings) |
+| Update | `./update.sh <install dir>` (fetches, shows the changed files, asks for confirmation, then reinstalls with the stored settings; `UPDATE_YES=1` skips the question) |
+| Limits | `MAX_ANSWER_LINES` (60), `MAX_ANSWER_BYTES` (12000), `MAX_FILE_BYTES` (20000000), `MAX_FILES_PER_RUN` (20), `CLAUDE_TIMEOUT` (300 s) in `<install dir>/config.env` |
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |
 | Change phone/folder | rerun `./install.sh` with new values |
 | Remove | `<install dir>/uninstall.sh` |
@@ -127,3 +128,7 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 - `uninstall.sh`: removes agent and config
 
 Config lives in `<install dir>/config.env` (permissions 600). The repository contains no phone numbers or paths.
+
+## Security
+
+See [SECURITY.md](SECURITY.md): threat model, hardening, residual risks.

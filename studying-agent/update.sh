@@ -13,7 +13,21 @@ source "$APP/config.env"
 eval "$_env"
 for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then export "$_v"; fi; done
 echo "Installed before: $(cat "$APP/VERSION" 2>/dev/null || echo unknown)"
-git -C "$HERE" pull --ff-only || { echo "git pull failed: fix the repository state (git status) and rerun"; exit 1; }
+# show exactly what would change and ask before anything is pulled or executed (install.sh from the new code runs as you)
+git -C "$HERE" fetch --quiet || { echo "git fetch failed"; exit 1; }
+if git -C "$HERE" rev-parse --verify --quiet '@{u}' >/dev/null; then
+  CHANGES="$(git -C "$HERE" diff --stat 'HEAD..@{u}')"
+  if [ -z "$CHANGES" ]; then echo "Already up to date (no changed files)."; else
+    echo "Changes that would be applied:"; echo "$CHANGES"
+    if [ "${UPDATE_YES:-}" != 1 ]; then
+      [ -t 0 ] || { echo "Not a terminal: review the changes, then run with UPDATE_YES=1"; exit 1; }
+      printf 'Apply and reinstall? [y/N] '; read -r _a; case "$_a" in y|Y|yes) ;; *) echo "Aborted."; exit 0;; esac
+    fi
+    git -C "$HERE" merge --ff-only --quiet '@{u}' || { echo "fast-forward failed: fix the repository state (git status) and rerun"; exit 1; }
+  fi
+else
+  echo "No upstream branch configured; reinstalling the code that is checked out."
+fi
 cd "$HERE"
 if [ -n "${GUIDE_SRC:-}" ]; then
   ./install.sh "${PHONE:-}" "$WATCH_DIR" "$APP" "$GUIDE_SRC"

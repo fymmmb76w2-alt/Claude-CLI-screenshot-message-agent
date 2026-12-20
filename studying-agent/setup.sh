@@ -13,6 +13,8 @@ TTY_IN="${SETUP_TTY:-/dev/tty}"
 if [ -r "$TTY_IN" ] && : <"$TTY_IN" 2>/dev/null; then INTERACTIVE=1; exec 3<"$TTY_IN"; else INTERACTIVE=0; exec 3<&0; fi
 MOUSE=1; [ "${NO_MOUSE:-}" = 1 ] && MOUSE=0; [ "$INTERACTIVE" = 0 ] && MOUSE=0
 
+safe() { printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177'; } # strip control characters before printing untrusted text
+
 # ---------- look ----------
 if [ "${SETUP_ASCII:-}" = 1 ]; then PTR=">"; ON="(x)"; OFF="( )"; DOT="*"; DOT0="-"; RULE="-"; else PTR="❯"; ON="◉"; OFF="○"; DOT="●"; DOT0="○"; RULE="━"; fi
 RST=$'\033[0m'; BOLD=$'\033[1m'; DIM=$'\033[2m'
@@ -100,6 +102,7 @@ run_menu() { # sets CUR (and CHECKED)
             "<") # SGR mouse: b;x;y then M (press) or m (release)
               seq=""; while IFS= read -rsn1 -t 1 key <&3; do case "$key" in M|m) break;; *) seq="$seq$key";; esac; done
               b="${seq%%;*}"; y="${seq##*;}"
+              case "$b$y" in ""|*[!0-9]*) continue;; esac # terminal input reaches arithmetic below: digits only
               if [ "$key" = M ] && [ -n "$top" ]; then
                 case "$b" in
                   64) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
@@ -138,11 +141,11 @@ ask_secret() { # ask_secret "Prompt" "default" -> REPLY_VAL (input hidden; Enter
 }
 finder_pick() { # prints the chosen folder (no trailing slash) or nothing if cancelled
   [ "$(uname)" = Darwin ] || return 0
-  local start="$1" loc=""
+  local start="$1"
   [ -d "$start" ] || start="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
   [ -d "$start" ] || start="$HOME"
-  loc=" default location (POSIX file \"$start\")"
-  osascript -e 'try' -e "POSIX path of (choose folder with prompt \"Select the folder the agent should watch\"$loc)" -e 'end try' 2>/dev/null | sed 's#/$##'
+  # the start folder goes in through argv, never into the AppleScript source
+  osascript -e 'on run argv' -e 'try' -e 'POSIX path of (choose folder with prompt "Select the folder the agent should watch" default location (POSIX file (item 1 of argv)))' -e 'end try' -e 'end run' -- "$start" 2>/dev/null | sed 's#/$##'
 }
 
 printf '\n'; rule
@@ -170,7 +173,7 @@ done
 step 2 "Which folder should the agent watch?"
 MODE=single
 ITEMS=("Choose in Finder" "Type the path"); DESCS=("opens a Finder window" "paste or type it")
-if [ -n "$CUR_WATCH" ]; then ITEMS=("Keep current" "${ITEMS[@]}"); DESCS=("$CUR_WATCH" "${DESCS[@]}"); fi
+if [ -n "$CUR_WATCH" ]; then ITEMS=("Keep current" "${ITEMS[@]}"); DESCS=("$(safe "$CUR_WATCH")" "${DESCS[@]}"); fi
 CUR=0; run_menu
 WATCH_DIR=""
 case "${ITEMS[$CUR]}" in
@@ -184,7 +187,7 @@ while [ -z "$WATCH_DIR" ]; do
   ask "Full folder path" "$CUR_WATCH"; WATCH_DIR="${REPLY_VAL%/}"
   case "$WATCH_DIR" in "~"*) WATCH_DIR="$HOME${WATCH_DIR#\~}";; esac
 done
-printf '  %sWatching:%s %s\n' "$OKC" "$RST" "$WATCH_DIR"
+printf '  %sWatching:%s %s\n' "$OKC" "$RST" "$(safe "$WATCH_DIR")"
 
 # ---------- 3. guide ----------
 step 3 "Which tutor guide should the agent load?"
@@ -206,7 +209,7 @@ step 4 "Delivery details"
 PHONE=""; TOPIC="$CUR_TOPIC"; TG_TOKEN="$CUR_TG_TOKEN"; TG_CHAT="$CUR_TG_CHAT"; PO_TOKEN="$CUR_PO_TOKEN"; PO_USER="$CUR_PO_USER"
 NEED=0
 case ",$NOTIFY," in *",imessage,"*) NEED=1; ask "iMessage recipient (phone number with country code)" "$CUR_PHONE"; PHONE="${REPLY_VAL//[[:space:]]/}";; esac
-case ",$NOTIFY," in *",ntfy,"*) NEED=1; ask "ntfy topic (Enter = generate a random private one)" "$CUR_TOPIC"; TOPIC="$REPLY_VAL";; esac
+case ",$NOTIFY," in *",ntfy,"*) NEED=1; if [ -n "$CUR_TOPIC" ]; then ask_secret "ntfy topic (hidden; Enter keeps the saved topic)" "$CUR_TOPIC"; else ask "ntfy topic (Enter = generate a random private one)" ""; fi; TOPIC="$REPLY_VAL";; esac
 case ",$NOTIFY," in *",telegram,"*) NEED=1
   ask_secret "Telegram bot token" "$CUR_TG_TOKEN"; TG_TOKEN="$REPLY_VAL"
   ask "Telegram chat id" "$CUR_TG_CHAT"; TG_CHAT="$REPLY_VAL";; esac
@@ -218,7 +221,7 @@ case ",$NOTIFY," in *",pushover,"*) NEED=1
 # ---------- summary + confirm ----------
 printf '\n'; rule
 printf '  %sSummary%s\n' "$BOLD" "$RST"
-printf '  %-16s %s\n' "Delivery" "$NOTIFY" "Folder" "$WATCH_DIR" "Guide" "$GUIDE_NAME" "Install folder" "$APP"
+printf '  %-16s %s\n' "Delivery" "$NOTIFY" "Folder" "$(safe "$WATCH_DIR")" "Guide" "$GUIDE_NAME" "Install folder" "$(safe "$APP")"
 [ -n "$PHONE" ] && printf '  %-16s %s\n' "iMessage to" "$PHONE"
 rule
 MODE=single; ITEMS=("Install now" "Cancel"); DESCS=("apply these settings" "change nothing"); CUR=0

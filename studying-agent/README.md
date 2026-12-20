@@ -118,6 +118,15 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 | Change phone/folder | rerun `./install.sh` with new values |
 | Remove | `<install dir>/uninstall.sh` |
 
+## Turn the agent on or off
+
+```bash
+<install dir>/control.sh status   # ON or OFF
+<install dir>/control.sh off      # stop watching; stays off after reboot, settings kept
+<install dir>/control.sh on       # start again; waiting files are processed
+./setup.sh --control              # clickable on/off panel (the normal setup ends with it too)
+```
+
 ## Files
 
 - `setup.sh`: interactive menu (delivery, Finder folder picker, guide) that calls install.sh
@@ -126,6 +135,8 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 - `notify.sh`: pluggable notifier (imessage, macos, ntfy, telegram, pushover), also runnable on its own to test
 - `send_imessage.applescript`: sends one iMessage
 - `notify_macos.applescript`: shows one macOS banner (text and title via argv)
+- `control.sh`: turns the agent on or off (`on`, `off`, `status`) without uninstalling; copied to `<install dir>/`
+- `update.sh`: fetches, shows the changes, asks, then reinstalls with the stored settings
 - `uninstall.sh`: removes agent and config
 
 Config lives in `<install dir>/config.env` (permissions 600). The repository contains no phone numbers or paths.

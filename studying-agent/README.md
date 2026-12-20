@@ -35,7 +35,7 @@ cd studying-agent
 ./install.sh "+420XXXXXXXXX" "/full/path/to/watch/folder" "/full/path/to/install/dir"
 ```
 
-Optional 4th argument: a guide `.md` (e.g. `guides/4EK610_Agent_Guide.md`) read once per launch: the agent primes a Claude session with the guide (at install and at every login, before any file arrives), and each file then forks that primed session, so the guide is not processed again per file.
+Optional 4th argument: a guide `.md` (e.g. `guides/4EK610_Econometrics_Agent_Guide.md`) read once per launch: the agent primes a Claude session with the guide (at install and at every login, before any file arrives), and each file then forks that primed session, so the guide is not processed again per file.
 
 Arguments are optional; phone and watch folder are prompted if missing, install dir defaults to `~/.studying-agent`. Quote paths; do not backslash-escape them.
 
@@ -60,7 +60,7 @@ Recommendation for studying alone: `NOTIFY=ntfy,macos`. ntfy gives a real push o
 Install examples (the positional arguments are unchanged; the phone can be `""` when `imessage` is not selected):
 
 ```bash
-NOTIFY=ntfy,macos ./install.sh "" "/full/path/to/folder" "/full/path/to/install/dir" guides/4EK610_Agent_Guide.md
+NOTIFY=ntfy,macos ./install.sh "" "/full/path/to/folder" "/full/path/to/install/dir" guides/4EK610_Econometrics_Agent_Guide.md
 NOTIFY=imessage,ntfy ./install.sh "+420XXXXXXXXX" "/full/path/to/folder"
 NOTIFY=telegram TELEGRAM_BOT_TOKEN=123:abc TELEGRAM_CHAT_ID=987654 ./install.sh "" "/full/path/to/folder"
 NOTIFY=ntfy NTFY_SERVER=https://ntfy.example.org NTFY_TOPIC=my-topic ./install.sh "" "/full/path/to/folder"
@@ -117,6 +117,12 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |
 | Change phone/folder | rerun `./install.sh` with new values |
 | Remove | `<install dir>/uninstall.sh` |
+
+## Guides and releases
+
+Guides live in `guides/` and follow `<COURSECODE>_<Subject>_Agent_Guide.md`; the setup menu lists all of them. Available: `4EK610_Econometrics` (Gretl GUI steps), `1VF224_TaxesSocialSecurity` (Czech taxes and social security, 2026), `BusinessValuation`. Naming rules and how to add one: [guides/README.md](guides/README.md).
+
+Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 
 ## Turn the agent on or off
 

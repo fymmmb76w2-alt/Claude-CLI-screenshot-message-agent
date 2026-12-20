@@ -223,7 +223,9 @@ ITEMS=(); DESCS=(); GUIDE_PATHS=(); CUR=0; i=0
 for g in "$HERE"/guides/*.md; do
   [ -f "$g" ] || continue
   ITEMS[$i]="$(basename "$g" .md | sed 's/_Agent_Guide//')"; DESCS[$i]="$(basename "$g")"; GUIDE_PATHS[$i]="$g"
-  [ "$(basename "$CUR_GUIDE_SRC")" = "$(basename "$g")" ] && CUR=$i
+  cur_base="$(basename "$CUR_GUIDE_SRC")"; g_base="$(basename "$g")"
+  # same file, or the renamed version of it (guide names start with the course code: <CODE>_<Subject>_Agent_Guide.md)
+  if [ -n "$CUR_GUIDE_SRC" ] && { [ "$cur_base" = "$g_base" ] || { [ "${cur_base%%_*}" = "${g_base%%_*}" ] && [ "${cur_base%%_*}" != BusinessValuation ]; }; }; then CUR=$i; fi
   i=$((i + 1))
 done
 ITEMS[$i]="No guide"; DESCS[$i]="plain answers, no course context"; GUIDE_PATHS[$i]=""

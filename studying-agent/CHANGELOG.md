@@ -1,0 +1,22 @@
+# Changelog
+
+Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHub. Every user-facing change is listed under `[Unreleased]` in the same commit that makes it; `./release.sh X.Y.Z` turns that section into a release.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-20
+
+First release.
+
+### Added
+- Folder watcher (launchd) that evaluates new files with Claude and sends the answers line by line (title line, then one step per line, 200 characters maximum per line, 5 s between iMessages).
+- Tutor guides loaded once per launch: `4EK610_Econometrics`, `BusinessValuation`, `1VF224_TaxesSocialSecurity` (new in this release; summary of Taxes and Social Security, 2026).
+- Delivery backends: macOS banner, ntfy, iMessage, Telegram, Pushover (any combination).
+- Interactive, mouse-clickable setup (`./setup.sh`): delivery method, Finder folder picker, guide, summary.
+- On/off panel at the end of the setup, `./setup.sh --control`, and `control.sh on|off|status`.
+- `update.sh` (shows the changed files and asks before applying) and `uninstall.sh`.
+- iCloud download waiting, ASCII staging copy, processed files moved to `~/Downloads`.
+- Guide file naming standard `<COURSECODE>_<Subject>_Agent_Guide.md` (see `guides/README.md`); `update.sh` follows a renamed guide by its course code.
+
+### Security
+- Claude runs with read access to the staged file only (no shell, no MCP, no settings), time limit, size and count limits, answer caps, control characters stripped, safe quoting of every installer value. Details and residual risks: `SECURITY.md`.

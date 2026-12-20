@@ -28,6 +28,11 @@ if git -C "$HERE" rev-parse --verify --quiet '@{u}' >/dev/null; then
 else
   echo "No upstream branch configured; reinstalling the code that is checked out."
 fi
+# a guide that was renamed in the repository: look it up by its course code (<CODE>_<Subject>_Agent_Guide.md)
+if [ -n "${GUIDE_SRC:-}" ] && [ ! -f "$GUIDE_SRC" ]; then
+  _code="$(basename "$GUIDE_SRC")"; _code="${_code%%_*}"
+  for _g in "$HERE"/guides/"$_code"_*_Agent_Guide.md; do [ -f "$_g" ] && { echo "Guide renamed: using $_g"; GUIDE_SRC="$_g"; break; }; done
+fi
 cd "$HERE"
 if [ -n "${GUIDE_SRC:-}" ]; then
   ./install.sh "${PHONE:-}" "$WATCH_DIR" "$APP" "$GUIDE_SRC"

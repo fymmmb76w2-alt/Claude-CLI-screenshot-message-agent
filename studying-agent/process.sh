@@ -9,7 +9,10 @@ source "$CONF"
 
 LOG="$APP_DIR/agent.log"
 LOCK="$APP_DIR/lock"
-DONE="$WATCH_DIR/.processed"
+# processed files go to the user's Downloads (resolved at runtime; override with DONE_DIR in config.env)
+DONE_DIR="${DONE_DIR:-$HOME/Downloads}"
+FALLBACK="$WATCH_DIR/.processed" # only used (and created) if moving to DONE_DIR fails
+HANDLED="$APP_DIR/handled.list"  # names answered but impossible to move: never answer them twice
 FAILED="$WATCH_DIR/.failed"
 STAGE="$APP_DIR/stage"
 SEND="${SEND_CMD:-osascript $SEND_SCRIPT}"
@@ -19,7 +22,12 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$LOG"; }
 if ! ls "$WATCH_DIR" >/dev/null 2>>"$LOG"; then
   log "ERROR cannot read $WATCH_DIR - grant Full Disk Access to /bin/bash"; exit 1
 fi
-mkdir -p "$DONE" "$FAILED" 2>>"$LOG" || { log "ERROR cannot create $DONE - grant Full Disk Access to /bin/bash"; exit 1; }
+mkdir -p "$FAILED" 2>>"$LOG" || { log "ERROR cannot create $FAILED - grant Full Disk Access to /bin/bash"; exit 1; }
+# Downloads is privacy-protected too; a failure here is not fatal (files then fall back to $FALLBACK)
+probe="$DONE_DIR/.studying-agent-probe.$$"
+if ! { mkdir -p "$DONE_DIR" && : > "$probe" && rm -f "$probe"; } 2>>"$LOG"; then
+  log "WARN cannot write to $DONE_DIR - grant Full Disk Access to /bin/bash; processed files will fall back to $FALLBACK"
+fi
 
 # single instance
 if ! mkdir "$LOCK" 2>/dev/null; then
@@ -103,11 +111,42 @@ for stub in "$WATCH_DIR"/.*.icloud; do
   icloud_download "$WATCH_DIR/$n" || icloud_download "$stub"
 done
 
+# --- processed-file placement ---
+SEEN=$'\n' # names handled during this run (newline-delimited), guards against re-answering in the rescan loop
+is_handled() { case "$SEEN" in *$'\n'"$1"$'\n'*) return 0;; esac; [ -f "$HANDLED" ] && grep -Fxq -- "$1" "$HANDLED"; }
+mark_handled() { SEEN="$SEEN$1"$'\n'; printf '%s\n' "$1" >> "$HANDLED" 2>>"$LOG" || log "WARN cannot write $HANDLED"; }
+prune_handled() { # drop entries whose file is gone from the watched folder
+  [ -s "$HANDLED" ] || return 0
+  local n tmp="$HANDLED.tmp"; : > "$tmp"
+  while IFS= read -r n || [ -n "$n" ]; do [ -e "$WATCH_DIR/$n" ] && printf '%s\n' "$n" >> "$tmp"; done < "$HANDLED"
+  mv "$tmp" "$HANDLED"
+}
+# move $1 into directory $2 without overwriting: "name.png" -> "name 2.png" -> "name 3.png" ...; sets PLACED
+move_unique() {
+  local f="$1" dir="$2" base stem ext dest n=2
+  base="${f##*/}"
+  mkdir -p "$dir" 2>>"$LOG" || { log "WARN cannot create $dir"; return 1; }
+  if [ "$base" != "${base%.*}" ] && [ -n "${base%.*}" ]; then stem="${base%.*}"; ext=".${base##*.}"; else stem="$base"; ext=""; fi
+  dest="$dir/$base"
+  while [ -e "$dest" ] || [ -L "$dest" ]; do dest="$dir/$stem $n$ext"; n=$((n+1)); done
+  if mv -n -- "$f" "$dest" 2>>"$LOG" && [ ! -e "$f" ]; then PLACED="$dest"; return 0; fi
+  log "WARN moving $base to $dest failed"; return 1
+}
+place_processed() { # $1 = file; Downloads first, then .processed, else remember the name; sets PLACED
+  local f="$1"
+  move_unique "$f" "$DONE_DIR" && return 0
+  move_unique "$f" "$FALLBACK" && return 0
+  mark_handled "${f##*/}"; PLACED="(not moved: left in place, listed in $HANDLED)"
+  log "ERROR could not move ${f##*/} anywhere"; return 1
+}
+
 while :; do
   processed=0
+  prune_handled
   for f in "$WATCH_DIR"/*; do
     [ -f "$f" ] || continue
     base=$(basename "$f")
+    is_handled "$base" && continue
     if ! wait_ready "$f"; then
       log "waiting for iCloud download: $base (will retry)"; continue
     fi
@@ -126,10 +165,12 @@ while :; do
     fi
     rm -rf "$STAGE"
     if [ $rc -ne 0 ] || [ -z "${answer//[[:space:]]/}" ] || [ "$(printf '%s' "$answer" | tr -d '[:space:]')" = UNREADABLE ]; then
-      log "FAILED $base"; mv "$f" "$FAILED/"; processed=1; continue
+      log "FAILED $base"
+      mv "$f" "$FAILED/" 2>>"$LOG" || { log "ERROR could not move $base to $FAILED"; mark_handled "$base"; }
+      processed=1; continue
     fi
     send "$answer"
-    mv "$f" "$DONE/" && log "done $base"; processed=1
+    place_processed "$f"; log "done $base -> $PLACED"; processed=1
   done
   # rescan only if something was handled (new files may have arrived meanwhile)
   [ "$processed" = 1 ] || break

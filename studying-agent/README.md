@@ -1,6 +1,6 @@
 # studying-agent
 
-Watches a folder on a Mac. For each new file, Claude answers the questions in it and the answers are sent by iMessage, one message per line (`1 - answer`), 5 seconds apart. Processed files move to `.processed/` (failures to `.failed/`) inside the watched folder.
+Watches a folder on a Mac. For each new file, Claude answers the questions in it and the answers are sent by iMessage, one message per line (`1 - answer`), 5 seconds apart. Processed files move to your Downloads folder (`~/Downloads`, resolved at runtime; an existing file is never overwritten: a name clash becomes `name 2.png`). Failures move to `.failed/` inside the watched folder.
 
 ## Requirements (per Mac)
 
@@ -27,6 +27,7 @@ Arguments are optional; phone and watch folder are prompted if missing, install 
 1. Approve the Automation prompt (allow control of Messages) when the test message is sent.
 2. System Settings → Privacy & Security → Full Disk Access → `+` → Cmd+Shift+G → `/bin/bash` → enable.
 3. iCloud Drive folders: right-click the folder in Finder → Keep Downloaded.
+4. Downloads is privacy-protected as well; the Full Disk Access grant above covers it. If it is not writable the agent logs a warning and moves processed files to `.processed/` in the watched folder instead (created only then). If even that fails, the file name is recorded in `<install dir>/handled.list` and the file is never answered twice; the entry is dropped once the file is gone.
 
 ## Verify
 
@@ -35,7 +36,7 @@ echo "What is the capital of France?" > "/full/path/to/folder/test.txt"
 sleep 90; cat <install dir>/agent.log
 ```
 
-Expected: `processing test.txt`, `done test.txt`, and one iMessage `1 - Paris`.
+Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one iMessage `1 - Paris`. `test.txt` is now in Downloads.
 
 ## Operate
 
@@ -48,6 +49,8 @@ Expected: `processing test.txt`, `done test.txt`, and one iMessage `1 - Paris`.
 | Agent state | `launchctl list \| grep studying-agent` |
 | Run now | `bash <install dir>/process.sh` |
 | Change model | add `MODEL=<model-id>` to `<install dir>/config.env` (default `claude-opus-5-5`; reinstall resets it) |
+| Change processed-files folder | add `DONE_DIR="/full/path"` to `<install dir>/config.env` (default `$HOME/Downloads`; reinstall resets it) |
+| Reprocess a file | move it back from Downloads (the log line `done <name> -> <path>` shows where it went) into the watched folder |
 | Change delay | add `SEND_DELAY=<seconds>` to `<install dir>/config.env` (default 5; reinstall resets it) |
 | Update | `./update.sh <install dir>` (pulls, then reinstalls with the stored settings) |
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |

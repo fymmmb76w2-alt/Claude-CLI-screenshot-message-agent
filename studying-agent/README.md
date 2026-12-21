@@ -2,13 +2,23 @@
 
 Watches a folder on a Mac. For each new file, Claude answers the questions in it and the answers are sent by iMessage, one message per line (`1 - answer`), 5 seconds apart. Processed files move to your Downloads folder (`~/Downloads`, resolved at runtime; an existing file is never overwritten: a name clash becomes `name 2.png`). Failures move to `.failed/` inside the watched folder.
 
+## Download and open (no terminal)
+
+[![Download Study Agent](https://img.shields.io/badge/Download-Study%20Agent-2ea44f?style=for-the-badge)](https://github.com/fymmmb76w2-alt/QUIZ.ME/releases/latest/download/Study-Agent.zip)
+
+1. Click the button. The browser saves `Study-Agent.zip` in Downloads; Safari unpacks it to `Downloads/Study Agent` (in other browsers double-click the zip).
+2. Open the `Study Agent` folder and double-click **Study Agent.app**. The first time, macOS may refuse an app from the internet: right-click it, choose Open, confirm (macOS 15: System Settings, Privacy & Security, Open Anyway).
+3. A window opens. Follow the steps; **Back** works on every page.
+
+The same window is the control panel afterwards: open the app again to turn the agent off or on, change any setting (the wizard starts with your current values), update, open the log folder or uninstall. The folder can be moved anywhere (for example Applications) before the first start. Everything below (terminal commands) does the same and stays available.
+
 ## Requirements (per Mac)
 
 - macOS, signed into iMessage in the Messages app
 - Claude Code CLI installed and logged in (`claude` works in Terminal)
 - git (and `gh auth login` or a personal access token if the repository is private)
 
-## Interactive setup (recommended)
+## Interactive setup in the terminal
 
 ```bash
 cd quiz.me/studying-agent
@@ -135,6 +145,8 @@ Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases pa
 
 ## Files
 
+- `gui.sh` and `Study Agent.app`: the graphical interface (native dialogs); the app only starts `gui.sh`
+- `release.sh`: maintainers: tags a release and attaches `Study-Agent.zip`
 - `setup.sh`: interactive menu (delivery, Finder folder picker, guide) that calls install.sh
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
 - `process.sh`: evaluates new files and sends answers

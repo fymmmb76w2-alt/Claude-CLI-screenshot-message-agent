@@ -49,7 +49,7 @@ if [ -n "$GUIDE_SRC" ]; then
   GUIDE_SRC="$(cd "$(dirname "$GUIDE_SRC")" && pwd)/$(basename "$GUIDE_SRC")"
   cp "$GUIDE_SRC" "$APP/guide.md"
 fi
-VERSION="$(git -C "$HERE" describe --tags --always --match "agent-v*" 2>/dev/null | sed "s/^agent-v//" || true)"; [ -n "$VERSION" ] || VERSION=unknown
+VERSION="$(git -C "$HERE" describe --tags --always --match "agent-v*" 2>/dev/null | sed "s/^agent-v//" || true)"; [ -n "$VERSION" ] || { [ -f "$HERE/RELEASE_VERSION" ] && VERSION="$(tr -cd "0-9A-Za-z._-" < "$HERE/RELEASE_VERSION")"; }; [ -n "$VERSION" ] || VERSION=unknown
 printf '%s' "$VERSION" > "$APP/VERSION"
 # every value is written with %q: config.env is sourced by bash, so a folder named x$(cmd) must stay inert text
 install -m 600 /dev/null "$APP/config.env"

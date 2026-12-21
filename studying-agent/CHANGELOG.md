@@ -4,6 +4,15 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+- Graphical interface without a terminal: `Study Agent.app` (native macOS dialogs). Main menu with status, turn on/off, change settings, update, show agent folder, uninstall. The setup wizard has a Back on every page, so settings can be changed at any time without `./setup.sh`.
+- Download button in the README: `Study-Agent.zip` (attached to every release) unpacks into the Downloads folder; double-click `Study Agent.app`. No command has to be pasted.
+- `release.sh` builds and attaches `Study-Agent.zip`; the installed version of a downloaded release is shown correctly.
+- `update.sh` and the app's Update work for downloaded (non-git) folders too.
+- `.DS_Store` ignored; `release.sh` ignores untracked files.
+
 ## [0.1.0] - 2026-12-20
 
 First release.

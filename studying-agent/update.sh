@@ -13,6 +13,9 @@ source "$APP/config.env"
 eval "$_env"
 for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then export "$_v"; fi; done
 echo "Installed before: $(cat "$APP/VERSION" 2>/dev/null || echo unknown)"
+if [ ! -d "$HERE/.git" ]; then
+  echo "This folder is not a git clone (downloaded release): reinstalling the code in it with the stored settings."
+else
 # show exactly what would change and ask before anything is pulled or executed (install.sh from the new code runs as you)
 git -C "$HERE" fetch --quiet || { echo "git fetch failed"; exit 1; }
 if git -C "$HERE" rev-parse --verify --quiet '@{u}' >/dev/null; then
@@ -27,6 +30,7 @@ if git -C "$HERE" rev-parse --verify --quiet '@{u}' >/dev/null; then
   fi
 else
   echo "No upstream branch configured; reinstalling the code that is checked out."
+fi
 fi
 # a guide that was renamed in the repository: look it up by its course code (<CODE>_<Subject>_Agent_Guide.md)
 if [ -n "${GUIDE_SRC:-}" ] && [ ! -f "$GUIDE_SRC" ]; then

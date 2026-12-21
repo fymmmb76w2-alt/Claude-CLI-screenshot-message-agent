@@ -47,6 +47,12 @@ Installer and files:
 - `update.sh` fetches, shows `git diff --stat`, and asks for confirmation before merging and reinstalling (`UPDATE_YES=1` skips the prompt).
 - `uninstall.sh` removes config, scripts, guide, session state and staging data; logs are kept.
 
+## Graphical interface
+
+- Every dialog text is fixed AppleScript; values the user typed reach it and `install.sh` only as arguments (no string building), tokens are entered in hidden fields, newlines are removed.
+- The app is a shell script launcher without a code signature. A copy downloaded with a browser carries the quarantine flag, so macOS asks for approval on the first open (right-click, Open; on macOS 15 System Settings, Privacy & Security, Open Anyway). The launcher then removes the flag from its own folder. Download only from this repository's Releases page.
+- "Update" for a downloaded folder fetches `Study-Agent.zip` over HTTPS from this repository's latest release and runs its `update.sh`; there is no signature check beyond GitHub's TLS. For a git clone, the changed files are shown and must be confirmed.
+
 ## Residual risks
 
 1. **Full Disk Access for `/bin/bash`.** Reading iCloud Drive from launchd may require granting Full Disk Access to `/bin/bash`, which then applies to every bash script run by anything on the Mac. Mitigation: grant it only if the agent logs permission errors; remove it when uninstalling. Not tested on a real Mac.

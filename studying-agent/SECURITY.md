@@ -55,7 +55,7 @@ Installer and files:
 
 ## Automatic updates
 
-Off by default. When on, the agent downloads code from this repository's latest GitHub release and runs it as you, so whoever controls the repository (or its GitHub account) controls the agent. Checks: HTTPS from `github.com` release URLs only; SHA-256 of the zip must equal the published checksum (this detects a damaged or swapped zip, not a compromised release, because the checksum comes from the same place); the zip must carry the announced version; every script must pass a syntax check; a new major version is never applied automatically; scripts are replaced atomically and the previous ones are kept. Protect the GitHub account with two-factor authentication and leave the setting off if you do not want to trust it.
+On by default (switch off in the setup, in the app menu or with `control.sh autoupdate <install dir> off`). When on, the agent downloads code from this repository's latest GitHub release and runs it as you, so whoever controls the repository (or its GitHub account) controls the agent. Checks: HTTPS from `github.com` release URLs only; SHA-256 of the zip must equal the published checksum (this detects a damaged or swapped zip, not a compromised release, because the checksum comes from the same place); the zip must carry the announced version; every script must pass a syntax check; a new major version is never applied automatically; scripts are replaced atomically and the previous ones are kept. Protect the GitHub account with two-factor authentication and switch it off if you do not want to trust it.
 
 ## Residual risks
 

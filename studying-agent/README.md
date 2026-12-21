@@ -134,7 +134,7 @@ Guides live in `guides/` and follow `<COURSECODE>_<Subject>_Agent_Guide.md`; the
 
 Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 
-## Automatic updates (optional, off by default)
+## Automatic updates (on by default, can be switched off)
 
 When on, the agent checks the latest GitHub release once a day (at the end of a run), downloads `Study-Agent.zip`, verifies its SHA-256 against the published `Study-Agent.zip.sha256`, and replaces its own scripts and the loaded guide. It sends a notification ("Study agent updated to X"). Previous scripts stay in `<install dir>/previous/`. A new **major** version (for example 1.x to 2.x) is never installed automatically: you get a notification and update from the app. The installed version is in `<install dir>/VERSION`.
 
@@ -144,7 +144,7 @@ When on, the agent checks the latest GitHub release once a day (at the end of a 
 <install dir>/autoupdate.sh --force                        # update right now
 ```
 
-The same switch is a question in the setup (terminal and window) and the item "Automatic updates" in the app's main menu. Not part of auto-update: the app and installer files (`Study Agent.app`, `setup.sh`, `install.sh`); download a new release for those. To roll back, copy the files from `previous/` over the ones in the install folder and set `AUTO_UPDATE=0`.
+New installs have it on; the setup asks explicitly (Off keeps full manual control), and an install that already stored a choice keeps it. The same switch is a question in the setup (terminal and window) and the item "Automatic updates" in the app's main menu. Not part of auto-update: the app and installer files (`Study Agent.app`, `setup.sh`, `install.sh`); download a new release for those. To roll back, copy the files from `previous/` over the ones in the install folder and set `AUTO_UPDATE=0`.
 
 ## Turn the agent on or off
 

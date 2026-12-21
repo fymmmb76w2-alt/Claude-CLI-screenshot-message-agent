@@ -21,7 +21,8 @@ done
 if has_backend imessage && [ -z "$PHONE" ]; then read -r -p "iMessage recipient (e.g. +420123456789): " PHONE; fi
 [ -n "$WATCH_DIR" ] || read -r -p "Folder to watch (full path): " WATCH_DIR
 PHONE="${PHONE//[[:space:]]/}"
-case "$WATCH_DIR$APP$PHONE" in *$'\n'*) echo "newlines are not allowed in the folder, install dir or phone number"; exit 1;; esac
+if [ "$(printf '%s' "$WATCH_DIR$APP$PHONE" | LC_ALL=C tr -d '\000-\037\177')" != "$WATCH_DIR$APP$PHONE" ] || case "$WATCH_DIR$APP$PHONE" in *$'\n'*) true;; *) false;; esac; then echo "control characters (newline, escape, ...) are not allowed in the folder, install dir or phone number"; exit 1; fi
+AUTO_UPDATE="${AUTO_UPDATE:-1}" # automatic updates are on unless switched off
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if has_backend ntfy && [ -z "${NTFY_TOPIC:-}" ]; then
   NTFY_TOPIC="studying-$( (openssl rand -hex 16 2>/dev/null || od -An -N16 -tx1 /dev/urandom | tr -d ' \n') | tr -d '\n')"

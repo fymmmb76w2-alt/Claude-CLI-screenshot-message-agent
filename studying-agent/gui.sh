@@ -84,10 +84,10 @@ end run' "$1" | sed 's#/$##'
 
 # ---------- settings ----------
 load_settings() {
-  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=0
+  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=1
   if [ -f "$APP/config.env" ]; then
     # shellcheck disable=SC1090
-    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${TELEGRAM_BOT_TOKEN:-}" "${TELEGRAM_CHAT_ID:-}" "${PUSHOVER_TOKEN:-}" "${PUSHOVER_USER:-}" "${AUTO_UPDATE:-0}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
+    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${TELEGRAM_BOT_TOKEN:-}" "${TELEGRAM_CHAT_ID:-}" "${PUSHOVER_TOKEN:-}" "${PUSHOVER_USER:-}" "${AUTO_UPDATE:-1}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
     { IFS= read -r CUR_NOTIFY; IFS= read -r CUR_PHONE; IFS= read -r CUR_WATCH; IFS= read -r CUR_GUIDE_SRC; IFS= read -r CUR_TOPIC
       IFS= read -r CUR_TG_TOKEN; IFS= read -r CUR_TG_CHAT; IFS= read -r CUR_PO_TOKEN; IFS= read -r CUR_PO_USER; IFS= read -r CUR_AU; } < "${TMPDIR:-/tmp}/sa_cfg.$$"
     rm -f "${TMPDIR:-/tmp}/sa_cfg.$$"

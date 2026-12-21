@@ -14,10 +14,12 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - `.DS_Store` ignored; `release.sh` ignores untracked files.
 
 ### Added (automatic updates)
-- Opt-in automatic updates (`AUTO_UPDATE=1`): once a day, at the end of a run, the agent checks the latest GitHub release, verifies the SHA-256 of `Study-Agent.zip`, and replaces its own scripts and the loaded guide atomically (previous ones are kept in `previous/`). Major versions are never applied automatically; you get a notification instead. Switch it in the setup (terminal and window), in the app's main menu, or with `control.sh autoupdate <install dir> on|off`; update right now with `<install dir>/autoupdate.sh --force`.
+- Automatic updates, on by default for new installs and offered as a question in every setup (`AUTO_UPDATE=1`): once a day, at the end of a run, the agent checks the latest GitHub release, verifies the SHA-256 of `Study-Agent.zip`, and replaces its own scripts and the loaded guide atomically (previous ones are kept in `previous/`). Major versions are never applied automatically; you get a notification instead. Switch it in the setup (terminal and window), in the app's main menu, or with `control.sh autoupdate <install dir> on|off`; update right now with `<install dir>/autoupdate.sh --force`.
 - The installer copies scripts through a temporary name and renames them, so a running agent is never overwritten in place.
 
 ### Fixed
+- Terminal setup rebuilt on full-screen pages drawn at absolute screen positions (no more rows piling up or drifting; long values are clipped to the window width), keys and mouse reports are no longer echoed, the path prompt supports arrow keys (readline) and refuses relative or non-existing folders, a damaged saved folder is no longer offered as "Keep current".
+- `install.sh` refuses folders, install folders and phone numbers containing control characters (a path made of arrow-key escape codes used to be accepted and even created as a folder).
 - Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
 - Guide lists no longer show `guides/README.md` as a guide.
 

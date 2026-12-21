@@ -88,7 +88,7 @@ draw_row() { # draw_row index
 draw_menu() { local i h; h=$(menu_height); for ((i = 0; i < h; i++)); do draw_row "$i"; done; }
 menu_height() { local h=${#ITEMS[@]}; [ "$MODE" = multi ] && h=$((h + 2)); echo "$h"; }
 run_menu() { # sets CUR (and CHECKED)
-  local n=${#ITEMS[@]} key seq b y i h mx=$((${#ITEMS[@]} - 1))
+  local n=${#ITEMS[@]} key seq b y i h mx=$((${#ITEMS[@]} - 1)) state prev_state=""
   [ "$MODE" = multi ] && mx=$n
   h=$(menu_height)
   if [ "$FANCY" = 0 ]; then # no usable terminal: numbered prompt
@@ -112,7 +112,7 @@ run_menu() { # sets CUR (and CHECKED)
   TOP=$ROW
   [ -n "${SETUP_TOP_FILE:-}" ] && echo "$TOP $n $MODE" > "$SETUP_TOP_FILE"   # test hook
   [ "$MOUSE" = 1 ] && printf '\033[?1000h\033[?1006h'
-  printf '\033[?25l'; tty_raw; draw_menu
+  printf '\033[?25l'; tty_raw; draw_menu; prev_state="$CUR${CHECKED[*]:-}"
   while :; do
     IFS= read -rsn1 key <&3 || { printf '\033[?25h'; exit 1; }
     case "$key" in
@@ -154,7 +154,8 @@ run_menu() { # sets CUR (and CHECKED)
           if [ "${CHECKED[$CUR]}" = 1 ]; then CHECKED[$CUR]=0; else CHECKED[$CUR]=1; fi
         else break; fi;;
     esac
-    draw_menu
+    # redraw only when something changed: a flood of wheel events at the end of the list costs nothing
+    state="$CUR${CHECKED[*]:-}"; [ "$state" = "$prev_state" ] || { draw_menu; prev_state="$state"; }
   done
   [ "$MOUSE" = 1 ] && printf '\033[?1000l\033[?1006l'
   tty_cooked; printf '\033[?25h'

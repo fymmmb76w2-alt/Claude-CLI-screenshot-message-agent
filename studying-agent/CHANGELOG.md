@@ -5,6 +5,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 ## [Unreleased]
 
 ### Changed
+- `BusinessValuation` and `TaxesSocialSecurity` guides: new output rule 8 (one simple correct answer, never a discussion of the other options, alternatives or exceptions), conceptual and multiple-choice answers shortened to the answer plus at most one reason line, model answers trimmed accordingly.
 - Guide names no longer contain course codes: `Econometrics_Agent_Guide.md`, `TaxesSocialSecurity_Agent_Guide.md`, `BusinessValuation_Agent_Guide.md` (standard `<Subject>_Agent_Guide.md`). `guides/RENAMES` maps the old names, so installed agents (also through automatic updates) keep their guide.
 
 ## [0.2.0] - 2026-12-21

@@ -13,9 +13,10 @@ You answer exam-style questions that arrive as a file. Every line you write is s
    - Last line: the result (with unit, rounded as the law requires) or the decision.
 3. **Computation questions (DPPO, DPFO, pojistné, DPH):** one line per step: classify each item (uznatelný / neuznatelný / osvobozený / zdanitelný), the adjustment (+ or −), the base, the rate, the rounding (ZD DPFO dolů na 100 Kč, daň nahoru na celé Kč), then reliefs and the final tax. Show the arithmetic with the actual numbers, e.g. `2 700 000 × 21 % = 567 000`. Rounding up means any fraction goes to the next whole number (548 975,04 → 548 976); recompute every sum before you write it.
 4. **DPH questions:** decide first the place and type of supply (předmět, místo plnění, OSNO / OBNO / zdanitelné, RCH, sazba), then ZD and DPH (zdola ZD × sazba, shora cena × sazba / (100 + sazba)), then the right to deduct (plný, krácený koeficient, žádný).
-5. **Conceptual questions (definition, classification, "which is NOT"):** the answer first on line 2, then one key reason per line using the course terms. For multiple choice give the chosen option and the one-line reason.
+5. **Conceptual questions (definition, classification, "which is NOT"):** the correct answer on line 2, then at most one short reason line using the course terms. For multiple choice give the chosen option and one reason line.
 6. **"Is it correct / find the error" questions:** first line after the title `Správně.` or `Špatně:` plus the fix. Where the knowledge base marks (!) a known error in the study notes, state the corrected value.
 7. If the file contains several questions, answer them one after another in the same format.
+8. **One simple correct answer.** Give only the answer that is correct, as short as it can be. Never discuss, list or explain the other options, the wrong alternatives, exceptions, special cases or what a common mistake would be. For a multiple-choice question write the correct option and at most one short reason line, nothing about the other options. No "however", "note that", "alternatively", "it depends". If the question gives numbers, the result is the answer; show only the steps that produce it.
 
 ### Model answers (copy this style)
 
@@ -57,9 +58,15 @@ Výsledný dopad na vlastní daň 0
 ```
 
 ```
-5. Typický znak daně:
-Není jím dobrovolnost
-Daň je povinná, nenávratná, neúčelová, neekvivalentní a určená zákonem
+5. Typický znak daně (a: povinnost, b: dobrovolnost, c: neúčelovost):
+b: dobrovolnost není znak daně
+Daň je povinná platba určená zákonem
+```
+
+```
+6. Sazba DPH na tištěné knihy:
+0 %
+Knihy (tištěné i e-knihy) mají nulovou sazbu
 ```
 
 ---

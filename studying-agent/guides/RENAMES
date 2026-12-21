@@ -1,0 +1,4 @@
+# old file name -> current file name (one pair per line). update.sh, autoupdate.sh and the setup use it to keep an installed agent on its guide after a rename.
+4EK610_Agent_Guide.md Econometrics_Agent_Guide.md
+4EK610_Econometrics_Agent_Guide.md Econometrics_Agent_Guide.md
+1VF224_TaxesSocialSecurity_Agent_Guide.md TaxesSocialSecurity_Agent_Guide.md

@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+### Changed
+- Guide names no longer contain course codes: `Econometrics_Agent_Guide.md`, `TaxesSocialSecurity_Agent_Guide.md`, `BusinessValuation_Agent_Guide.md` (standard `<Subject>_Agent_Guide.md`). `guides/RENAMES` maps the old names, so installed agents (also through automatic updates) keep their guide.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

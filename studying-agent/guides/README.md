@@ -5,20 +5,19 @@ A guide is a Markdown file that the agent loads once per launch as the tutor's i
 ## Naming standard
 
 ```
-<COURSECODE>_<Subject>_Agent_Guide.md
+<Subject>_Agent_Guide.md
 ```
 
-- `COURSECODE`: the school's course code (`4EK610`, `1VF224`), upper case.
-- `Subject`: the subject in English `CamelCase` without spaces (`Econometrics`, `TaxesSocialSecurity`).
-- Fixed suffix `_Agent_Guide.md`.
+- `Subject`: the subject in English `CamelCase`, no spaces, no underscores, no course codes (`Econometrics`, `TaxesSocialSecurity`, `BusinessValuation`).
+- Fixed suffix `_Agent_Guide.md`. The setup menu shows the subject as the entry name.
 
 | File | Course |
 |---|---|
-| `4EK610_Econometrics_Agent_Guide.md` | 4EK610 Introductory Econometrics (Gretl GUI steps) |
-| `1VF224_TaxesSocialSecurity_Agent_Guide.md` | 1VF224 Daně a sociální zabezpečení (2026) |
-| `BusinessValuation_Agent_Guide.md` | Základy oceňování podniku; course code missing: rename with `git mv` to `<CODE>_BusinessValuation_Agent_Guide.md` |
+| `Econometrics_Agent_Guide.md` | Introductory Econometrics, 4EK610 (Gretl GUI steps) |
+| `TaxesSocialSecurity_Agent_Guide.md` | Daně a sociální zabezpečení, 1VF224 (2026) |
+| `BusinessValuation_Agent_Guide.md` | Základy oceňování podniku |
 
-`update.sh` finds a renamed guide by its course code, so an installed agent keeps working after a rename.
+When a guide is renamed, add a line `<old file name> <new file name>` to `guides/RENAMES`. `update.sh`, the automatic update and the setup use it, so an installed agent keeps its guide (the first two lines of that file cover the former code-based names).
 
 ## Required structure
 

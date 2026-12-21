@@ -61,6 +61,13 @@ step() { # step N "title"
 }
 ctx() { pl "  ${DIM}$(clip "$1" $((COLS - 6)))${RST}"; }   # a line of already chosen settings
 
+renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of a guide (guides/RENAMES maps old names to new ones)
+  local d="$1" b="$2" o n
+  if [ -f "$d/$b" ]; then printf '%s' "$b"; return; fi
+  while read -r o n; do case "$o" in ""|"#"*) continue;; esac; if [ "$o" = "$b" ] && [ -f "$d/$n" ]; then printf '%s' "$n"; return; fi; done < "$d/RENAMES" 2>/dev/null
+  printf '%s' "$b"
+}
+
 # ---------- current settings (defaults) ----------
 CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""
 CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=1
@@ -274,8 +281,8 @@ for g in "$HERE"/guides/*_Agent_Guide.md; do
   [ -f "$g" ] || continue
   ITEMS[$i]="$(basename "$g" .md | sed 's/_Agent_Guide//')"; DESCS[$i]="$(basename "$g")"; GUIDE_PATHS[$i]="$g"
   cur_base="$(basename "$CUR_GUIDE_SRC")"; g_base="$(basename "$g")"
-  # same file, or the renamed version of it (guide names start with the course code: <CODE>_<Subject>_Agent_Guide.md)
-  if [ -n "$CUR_GUIDE_SRC" ] && { [ "$cur_base" = "$g_base" ] || { [ "${cur_base%%_*}" = "${g_base%%_*}" ] && [ "${cur_base%%_*}" != BusinessValuation ]; }; }; then CUR=$i; fi
+  # same file, or the file it was renamed to (guides/RENAMES)
+  if [ -n "$CUR_GUIDE_SRC" ] && [ "$(renamed_guide "$HERE/guides" "$cur_base")" = "$g_base" ]; then CUR=$i; fi
   i=$((i + 1))
 done
 ITEMS[$i]="No guide"; DESCS[$i]="plain answers, no course context"; GUIDE_PATHS[$i]=""

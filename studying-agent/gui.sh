@@ -82,6 +82,13 @@ end try
 end run' "$1" | sed 's#/$##'
 }
 
+renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of a guide (guides/RENAMES maps old names to new ones)
+  local d="$1" b="$2" o n
+  if [ -f "$d/$b" ]; then printf '%s' "$b"; return; fi
+  while read -r o n; do case "$o" in ""|"#"*) continue;; esac; if [ "$o" = "$b" ] && [ -f "$d/$n" ]; then printf '%s' "$n"; return; fi; done < "$d/RENAMES" 2>/dev/null
+  printf '%s' "$b"
+}
+
 # ---------- settings ----------
 load_settings() {
   CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=1
@@ -136,7 +143,7 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
         done
         items+=("No guide"); gp+=("")
         defaults="${items[$((${#items[@]} - 1))]}"
-        for ((i = 0; i < ${#gp[@]}; i++)); do [ -n "$CUR_GUIDE_SRC" ] && [ "$(basename "${gp[$i]:-x}")" = "$(basename "$CUR_GUIDE_SRC")" ] && defaults="${items[$i]}"; done
+        for ((i = 0; i < ${#gp[@]}; i++)); do [ -n "$CUR_GUIDE_SRC" ] && [ "$(basename "${gp[$i]:-x}")" = "$(renamed_guide "$HERE/guides" "$(basename "$CUR_GUIDE_SRC")")" ] && defaults="${items[$i]}"; done
         choice="$(ui_list "Step 3 of 5: Which tutor guide should the agent load?" 0 "Back" "Next" "$defaults" "${items[@]}")"
         if [ "$choice" = "$BACK" ]; then step=2; continue; fi
         GUIDE=""; for ((i = 0; i < ${#items[@]}; i++)); do [ "${items[$i]}" = "$choice" ] && GUIDE="${gp[$i]}"; done

@@ -32,10 +32,16 @@ else
   echo "No upstream branch configured; reinstalling the code that is checked out."
 fi
 fi
-# a guide that was renamed in the repository: look it up by its course code (<CODE>_<Subject>_Agent_Guide.md)
+renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of a guide (guides/RENAMES maps old names to new ones)
+  local d="$1" b="$2" o n
+  if [ -f "$d/$b" ]; then printf '%s' "$b"; return; fi
+  while read -r o n; do case "$o" in ""|"#"*) continue;; esac; if [ "$o" = "$b" ] && [ -f "$d/$n" ]; then printf '%s' "$n"; return; fi; done < "$d/RENAMES" 2>/dev/null
+  printf '%s' "$b"
+}
+# a guide that was renamed in the repository (see guides/RENAMES)
 if [ -n "${GUIDE_SRC:-}" ] && [ ! -f "$GUIDE_SRC" ]; then
-  _code="$(basename "$GUIDE_SRC")"; _code="${_code%%_*}"
-  for _g in "$HERE"/guides/"$_code"_*_Agent_Guide.md; do [ -f "$_g" ] && { echo "Guide renamed: using $_g"; GUIDE_SRC="$_g"; break; }; done
+  _n="$(renamed_guide "$HERE/guides" "$(basename "$GUIDE_SRC")")"
+  if [ -f "$HERE/guides/$_n" ]; then echo "Guide renamed: using $HERE/guides/$_n"; GUIDE_SRC="$HERE/guides/$_n"; fi
 fi
 cd "$HERE"
 if [ -n "${GUIDE_SRC:-}" ]; then

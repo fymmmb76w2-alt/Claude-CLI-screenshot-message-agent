@@ -21,6 +21,12 @@ log() { printf '%s autoupdate: %s\n' "$(date '+%F %T')" "$(printf '%s' "$*" | LC
 if [ "$FORCE" = 0 ] && [ "$CHECK" = 0 ] && [ -f "$STAMP" ] && [ -z "$(find "$STAMP" -mmin +$(( ${AUTO_UPDATE_HOURS:-24} * 60 )) 2>/dev/null)" ]; then exit 0; fi
 [ "$CHECK" = 1 ] || touch "$STAMP"
 
+renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of a guide (guides/RENAMES maps old names to new ones)
+  local d="$1" b="$2" o n
+  if [ -f "$d/$b" ]; then printf '%s' "$b"; return; fi
+  while read -r o n; do case "$o" in ""|"#"*) continue;; esac; if [ "$o" = "$b" ] && [ -f "$d/$n" ]; then printf '%s' "$n"; return; fi; done < "$d/RENAMES" 2>/dev/null
+  printf '%s' "$b"
+}
 sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; else sha256sum "$1" | awk '{print $1}'; fi; }
 ver_gt() { # ver_gt A B: A newer than B (dotted numbers)
   local IFS=. i; local -a a=($1) b=($2)
@@ -61,11 +67,10 @@ for f in $RUNTIME_FILES VERSION guide.md; do [ -f "$APP_DIR/$f" ] && cp -p "$APP
 for f in $RUNTIME_FILES; do
   cp "$SRC/$f" "$APP_DIR/.new.$f" && case "$f" in *.sh) chmod 755 "$APP_DIR/.new.$f";; esac && mv -f "$APP_DIR/.new.$f" "$APP_DIR/$f" || { log "could not replace $f"; exit 1; }
 done
-# the loaded guide: the same course guide from the new release (a renamed file is found by its course code)
+# the loaded guide: the same guide from the new release (a renamed file is found through guides/RENAMES)
 if [ -n "${GUIDE_SRC:-}" ] && [ -f "$APP_DIR/guide.md" ]; then
-  gb="$(basename "$GUIDE_SRC")"; code="${gb%%_*}"; ng=""
-  [ -f "$SRC/guides/$gb" ] && ng="$SRC/guides/$gb"
-  if [ -z "$ng" ]; then for c in "$SRC"/guides/"$code"_*_Agent_Guide.md; do [ -f "$c" ] && { ng="$c"; break; }; done; fi
+  gb="$(basename "$GUIDE_SRC")"; ng=""
+  gn="$(renamed_guide "$SRC/guides" "$gb")"; [ -f "$SRC/guides/$gn" ] && ng="$SRC/guides/$gn"
   if [ -n "$ng" ]; then cp "$ng" "$APP_DIR/.new.guide.md" && mv -f "$APP_DIR/.new.guide.md" "$APP_DIR/guide.md"; else log "guide $gb not in the new release; kept the old one"; fi
 fi
 printf '%s' "$LATEST" > "$APP_DIR/VERSION"

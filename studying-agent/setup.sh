@@ -199,11 +199,16 @@ finder_pick() { # prints the chosen folder (no trailing slash) or nothing if can
 
 # ---------- agent on/off panel (stays open until you quit) ----------
 control_panel() {
-  local st
+  local st rc
   while :; do
     page
     pl "  ${BOLD}Agent control${RST}  ${DIM}(leave this open and turn the agent off when you are done studying)${RST}"
-    if "$CONTROL_CMD" status "$APP" >/dev/null 2>&1; then
+    "$CONTROL_CMD" status "$APP" >/dev/null 2>&1; rc=$?
+    if [ "$rc" = 2 ]; then # no installation, or a damaged config.env: say so instead of showing OFF
+      pl ""; pl "  $("$CONTROL_CMD" status "$APP" 2>&1 | tail -n 1 | cut -c1-$((COLS - 6)))"
+      pl "  Run ./setup.sh again and choose Install now."; return 0
+    fi
+    if [ "$rc" = 0 ]; then
       pl ""; pl "  Status: ${BTN} ON ${RST}  watching for new files"
       ITEMS=("Turn OFF" "Quit, leave it ON"); DESCS=("stop the agent now" "keep it running in the background")
     else

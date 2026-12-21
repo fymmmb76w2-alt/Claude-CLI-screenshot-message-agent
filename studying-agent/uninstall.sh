@@ -3,7 +3,7 @@
 APP="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$APP/config.env" ] || APP="$HOME/.studying-agent"
 # shellcheck disable=SC1090
-LABEL=$(sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | tr -cd 'A-Za-z0-9._-')
+LABEL=$(LC_ALL=C sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9._-')
 [ -n "$LABEL" ] || LABEL=com.studying-agent
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null

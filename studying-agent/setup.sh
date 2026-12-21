@@ -2,7 +2,7 @@
 # Interactive setup wizard: coloured menus (keyboard AND mouse clicks), Finder folder picker, then runs install.sh.
 # usage: ./setup.sh [install dir (default ~/.studying-agent)]
 #        ./setup.sh --control [install dir]   skip the setup and open only the on/off panel
-# Keys: up/down (or k/j) or mouse wheel move, space or click toggles (multi-select), Enter or the Continue button confirms,
+# Keys: up/down (or k/j) or mouse wheel move, Enter/space/click toggles an entry (multi-select), the Continue row or c confirms,
 #       a click on an entry in a single-choice menu selects it, q quits.
 # Environment: NO_MOUSE=1 keyboard only, SETUP_ASCII=1 plain symbols. Works with bash 3.2 (macOS default).
 # Mouse clicks need a terminal with mouse reporting (iTerm2, Terminal.app with View > Allow Mouse Reporting, Ghostty, kitty, ...).
@@ -56,7 +56,10 @@ draw_menu() {
       printf '\033[2K\r    %s %s %s%s%s\n' "" "$mark" "$(pad "${ITEMS[$i]}")" "$DIM" "${DESCS[$i]}$RST"
     fi
   done
-  if [ "$MODE" = multi ]; then printf '\033[2K\r\n\033[2K\r          %s  Continue  %s\n' "$BTN" "$RST"; fi
+  if [ "$MODE" = multi ]; then # the Continue button is the last row of the list: down arrow reaches it, Enter on it continues
+    if [ "$CUR" = "$n" ]; then printf '\033[2K\r\n\033[2K\r  %s%s%s  %s  Continue  %s\n' "$ACC" "$PTR" "$RST" "$BTN" "$RST"
+    else printf '\033[2K\r\n\033[2K\r     %s  Continue  %s\n' "$SELBG" "$RST"; fi
+  fi
 }
 menu_height() { local h=${#ITEMS[@]}; [ "$MODE" = multi ] && h=$((h + 2)); echo "$h"; }
 cursor_row() { # prints the terminal row of the cursor (asked once per menu, right after the first draw)
@@ -69,7 +72,8 @@ release() { # swallow the mouse-button release that follows a click, so it is no
   local c; while IFS= read -rsn1 -t 1 c <&3; do [ "$c" = m ] && break; done
 }
 run_menu() { # sets CUR (and CHECKED)
-  local n=${#ITEMS[@]} key seq b y i h top row
+  local n=${#ITEMS[@]} key seq b y i h top row mx=$((${#ITEMS[@]} - 1))
+  [ "$MODE" = multi ] && mx=$n
   h=$(menu_height)
   if [ "$INTERACTIVE" = 0 ]; then # no terminal: numbered prompt
     for ((i = 0; i < n; i++)); do printf '  %d) %s\n' $((i + 1)) "${ITEMS[$i]}"; done
@@ -83,11 +87,11 @@ run_menu() { # sets CUR (and CHECKED)
     return 0
   fi
   if [ "$MOUSE" = 1 ]; then
-    if [ "$MODE" = multi ]; then printf '  %sClick to toggle, or use up/down and space. Enter or the button continues.%s\n' "$DIM" "$RST"
+    if [ "$MODE" = multi ]; then printf '  %sClick an entry to toggle it, or use up/down with Enter or space. Choose Continue (or press c) when done.%s\n' "$DIM" "$RST"
     else printf '  %sClick an entry, or use up/down and Enter.%s\n' "$DIM" "$RST"; fi
     printf '\033[?1000h\033[?1006h'
   else
-    if [ "$MODE" = multi ]; then printf '  %sUp/down moves, space toggles, Enter continues.%s\n' "$DIM" "$RST"
+    if [ "$MODE" = multi ]; then printf '  %sUp/down moves, Enter or space toggles, choose Continue (or press c) when done.%s\n' "$DIM" "$RST"
     else printf '  %sUp/down moves, Enter selects.%s\n' "$DIM" "$RST"; fi
   fi
   printf '\033[?25l'; draw_menu
@@ -101,7 +105,7 @@ run_menu() { # sets CUR (and CHECKED)
           read -rsn1 -t 1 seq <&3
           case "$seq" in
             A) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
-            B) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
+            B) [ "$CUR" -lt "$mx" ] && CUR=$((CUR + 1));;
             "<") # SGR mouse: b;x;y then M (press) or m (release)
               seq=""; while IFS= read -rsn1 -t 1 key <&3; do case "$key" in M|m) break;; *) seq="$seq$key";; esac; done
               b="${seq%%;*}"; y="${seq##*;}"
@@ -109,7 +113,7 @@ run_menu() { # sets CUR (and CHECKED)
               if [ "$key" = M ] && [ -n "$top" ]; then
                 case "$b" in
                   64) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
-                  65) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
+                  65) [ "$CUR" -lt "$mx" ] && CUR=$((CUR + 1));;
                   0)
                     i=$((y - top))
                     if [ "$i" -ge 0 ] && [ "$i" -lt "$n" ]; then
@@ -121,10 +125,17 @@ run_menu() { # sets CUR (and CHECKED)
           esac
         fi;;
       k) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
-      j) [ "$CUR" -lt $((n - 1)) ] && CUR=$((CUR + 1));;
-      ' ') if [ "$MODE" = multi ]; then if [ "${CHECKED[$CUR]}" = 1 ]; then CHECKED[$CUR]=0; else CHECKED[$CUR]=1; fi; fi;;
+      j) [ "$CUR" -lt "$mx" ] && CUR=$((CUR + 1));;
+      c|C) [ "$MODE" = multi ] && break;;
+      ' ') if [ "$MODE" = multi ]; then
+             if [ "$CUR" = "$n" ]; then break; fi
+             if [ "${CHECKED[$CUR]}" = 1 ]; then CHECKED[$CUR]=0; else CHECKED[$CUR]=1; fi
+           fi;;
       q) printf '\033[?25h\nCancelled.\n'; exit 130;;
-      '') break;;
+      '') # Enter: toggles an entry in a multi-select list, continues on the button; selects in a single-choice list
+        if [ "$MODE" = multi ] && [ "$CUR" -lt "$n" ]; then
+          if [ "${CHECKED[$CUR]}" = 1 ]; then CHECKED[$CUR]=0; else CHECKED[$CUR]=1; fi
+        else break; fi;;
     esac
     printf '\033[%dA' "$h"; draw_menu
   done
@@ -220,7 +231,7 @@ printf '  %sWatching:%s %s\n' "$OKC" "$RST" "$(safe "$WATCH_DIR")"
 step 3 "Which tutor guide should the agent load?"
 MODE=single
 ITEMS=(); DESCS=(); GUIDE_PATHS=(); CUR=0; i=0
-for g in "$HERE"/guides/*.md; do
+for g in "$HERE"/guides/*_Agent_Guide.md; do
   [ -f "$g" ] || continue
   ITEMS[$i]="$(basename "$g" .md | sed 's/_Agent_Guide//')"; DESCS[$i]="$(basename "$g")"; GUIDE_PATHS[$i]="$g"
   cur_base="$(basename "$CUR_GUIDE_SRC")"; g_base="$(basename "$g")"

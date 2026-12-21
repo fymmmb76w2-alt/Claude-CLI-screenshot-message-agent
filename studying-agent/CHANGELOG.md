@@ -4,6 +4,10 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+### Fixed
+- Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
+- Guide lists no longer show `guides/README.md` as a guide.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

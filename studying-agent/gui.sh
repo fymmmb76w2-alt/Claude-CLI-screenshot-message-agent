@@ -129,7 +129,7 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
         step=3;;
       3) # guide
         items=(); local gp=() g; i=0
-        for g in "$HERE"/guides/*.md; do
+        for g in "$HERE"/guides/*_Agent_Guide.md; do
           [ -f "$g" ] || continue
           case "$(basename "$g")" in README.md) continue;; esac
           items+=("$(basename "$g" .md | sed 's/_Agent_Guide//; s/_/ /g')"); gp+=("$g")

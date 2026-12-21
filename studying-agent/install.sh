@@ -42,8 +42,11 @@ echo "Checking Claude CLI..."
 "$CLAUDE_BIN" -p "Reply with the single word: ok" >/dev/null 2>&1 || { echo "claude CLI is installed but not logged in. Run 'claude' once and log in."; exit 1; }
 mkdir -p "$APP" "$WATCH_DIR"
 chmod 700 "$APP"
-cp "$HERE/process.sh" "$HERE/notify.sh" "$HERE/send_imessage.applescript" "$HERE/notify_macos.applescript" "$HERE/uninstall.sh" "$HERE/control.sh" "$APP/"
-chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh" "$APP/control.sh"
+# copy to a temporary name and rename: a running copy of a script (launchd job, autoupdate) keeps reading its old file
+for _f in process.sh notify.sh send_imessage.applescript notify_macos.applescript uninstall.sh control.sh autoupdate.sh; do
+  cp "$HERE/$_f" "$APP/.new.$_f" && mv -f "$APP/.new.$_f" "$APP/$_f" || { echo "could not copy $_f"; exit 1; }
+done
+chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh" "$APP/control.sh" "$APP/autoupdate.sh"
 if [ -n "$GUIDE_SRC" ]; then
   [ -f "$GUIDE_SRC" ] || { echo "guide file not found: $GUIDE_SRC (path is relative to the current folder)"; exit 1; }
   GUIDE_SRC="$(cd "$(dirname "$GUIDE_SRC")" && pwd)/$(basename "$GUIDE_SRC")"
@@ -63,7 +66,7 @@ install -m 600 /dev/null "$APP/config.env"
   if [ -n "$GUIDE_SRC" ]; then printf 'GUIDE_FILE=%q\n' "$APP/guide.md"; printf 'GUIDE_SRC=%q\n' "$GUIDE_SRC"; fi
 } > "$APP/config.env"
 # optional notification settings (written with %q so tokens are quoted safely); config.env is chmod 600
-for _v in NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY; do
+for _v in NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY AUTO_UPDATE AUTO_UPDATE_HOURS; do
   if [ -n "${!_v:-}" ]; then printf '%s=%q\n' "$_v" "${!_v}" >> "$APP/config.env"; fi
 done
 chmod 600 "$APP/config.env"

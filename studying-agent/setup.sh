@@ -34,13 +34,13 @@ step() { # step N "title"
 
 # ---------- current settings (defaults) ----------
 CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""
-CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""
+CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=0
 if [ -f "$APP/config.env" ]; then
   # shellcheck disable=SC1090
   . "$APP/config.env"
   CUR_NOTIFY="${NOTIFY:-imessage}"; CUR_PHONE="${PHONE:-}"; CUR_WATCH="${WATCH_DIR:-}"; CUR_GUIDE_SRC="${GUIDE_SRC:-}"
   CUR_TOPIC="${NTFY_TOPIC:-}"; CUR_TG_TOKEN="${TELEGRAM_BOT_TOKEN:-}"; CUR_TG_CHAT="${TELEGRAM_CHAT_ID:-}"
-  CUR_PO_TOKEN="${PUSHOVER_TOKEN:-}"; CUR_PO_USER="${PUSHOVER_USER:-}"
+  CUR_PO_TOKEN="${PUSHOVER_TOKEN:-}"; CUR_PO_USER="${PUSHOVER_USER:-}"; CUR_AU="${AUTO_UPDATE:-0}"
 fi
 
 # ---------- menu engine ----------
@@ -257,18 +257,21 @@ case ",$NOTIFY," in *",pushover,"*) NEED=1
   ask_secret "Pushover application token" "$CUR_PO_TOKEN"; PO_TOKEN="$REPLY_VAL"
   ask_secret "Pushover user key" "$CUR_PO_USER"; PO_USER="$REPLY_VAL";; esac
 [ "$NEED" = 0 ] && printf '  %sNothing more to enter for the selected methods.%s\n' "$DIM" "$RST"
+printf '\n  %sAutomatic updates%s\n' "$BOLD" "$RST"
+MODE=single; ITEMS=("Off" "On"); DESCS=("I update it myself" "install new releases from GitHub, checked once a day"); CUR=0; [ "$CUR_AU" = 1 ] && CUR=1
+run_menu; AUTO_UPDATE_SEL=$CUR
 
 # ---------- summary + confirm ----------
 printf '\n'; rule
 printf '  %sSummary%s\n' "$BOLD" "$RST"
-printf '  %-16s %s\n' "Delivery" "$NOTIFY" "Folder" "$(safe "$WATCH_DIR")" "Guide" "$GUIDE_NAME" "Install folder" "$(safe "$APP")"
+printf '  %-16s %s\n' "Auto updates" "$([ "$AUTO_UPDATE_SEL" = 1 ] && echo on || echo off)" "Delivery" "$NOTIFY" "Folder" "$(safe "$WATCH_DIR")" "Guide" "$GUIDE_NAME" "Install folder" "$(safe "$APP")"
 [ -n "$PHONE" ] && printf '  %-16s %s\n' "iMessage to" "$PHONE"
 rule
 MODE=single; ITEMS=("Install now" "Cancel"); DESCS=("apply these settings" "change nothing"); CUR=0
 run_menu
 [ "$CUR" = 0 ] || { printf '  Nothing changed.\n'; exit 0; }
 
-NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" \
+AUTO_UPDATE="$AUTO_UPDATE_SEL" NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" \
   PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
   "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" || exit $?
 [ "$INTERACTIVE" = 1 ] && control_panel

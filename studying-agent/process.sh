@@ -207,3 +207,5 @@ while :; do
   # rescan only if something was handled (new files may have arrived meanwhile)
   [ "$processed" = 1 ] || break
 done
+# opt-in automatic update (AUTO_UPDATE=1): rate-limited inside autoupdate.sh; scripts are replaced atomically, this run is unaffected
+if [ "${AUTO_UPDATE:-0}" = 1 ] && [ -f "$APP_DIR/autoupdate.sh" ]; then bash "$APP_DIR/autoupdate.sh" >/dev/null 2>&1 || true; fi

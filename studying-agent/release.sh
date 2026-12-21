@@ -19,8 +19,8 @@ REPO="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##
 echo "Release $TAG of $REPO at ${SHA:0:7}"; printf '%s\n' "$NOTES"
 [ "${DRY_RUN:-}" = 1 ] && { echo "(dry run)"; exit 0; }
 # the download: folder "Study Agent" (app, scripts, guides) with the version inside
-BUILD="$(mktemp -d)"; ( cd "$BUILD" && mkdir x && git -C "$HERE" archive --format=tar --prefix="Study Agent/" "$SHA:studying-agent" | tar -x -C x && printf '%s' "$V" > "x/Study Agent/RELEASE_VERSION" && cd x && zip -qr -X ../Study-Agent.zip "Study Agent" )
+BUILD="$(mktemp -d)"; ( cd "$BUILD" && mkdir x && git -C "$HERE" archive --format=tar --prefix="Study Agent/" "$SHA:studying-agent" | tar -x -C x && printf '%s' "$V" > "x/Study Agent/RELEASE_VERSION" && cd x && zip -qr -X ../Study-Agent.zip "Study Agent" && cd .. && { shasum -a 256 Study-Agent.zip 2>/dev/null || sha256sum Study-Agent.zip; } > Study-Agent.zip.sha256 )
 [ -s "$BUILD/Study-Agent.zip" ] || { echo "could not build Study-Agent.zip (zip installed?)"; exit 1; }
 gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$SHA" -f name="Study agent $V" -f body="$NOTES" --jq '.html_url'
-gh release upload "$TAG" "$BUILD/Study-Agent.zip" --clobber
+gh release upload "$TAG" "$BUILD/Study-Agent.zip" "$BUILD/Study-Agent.zip.sha256" --clobber
 echo "Download link: https://github.com/$REPO/releases/latest/download/Study-Agent.zip"

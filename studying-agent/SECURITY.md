@@ -53,6 +53,10 @@ Installer and files:
 - The app is a shell script launcher without a code signature. A copy downloaded with a browser carries the quarantine flag, so macOS asks for approval on the first open (right-click, Open; on macOS 15 System Settings, Privacy & Security, Open Anyway). The launcher then removes the flag from its own folder. Download only from this repository's Releases page.
 - "Update" for a downloaded folder fetches `Study-Agent.zip` over HTTPS from this repository's latest release and runs its `update.sh`; there is no signature check beyond GitHub's TLS. For a git clone, the changed files are shown and must be confirmed.
 
+## Automatic updates
+
+Off by default. When on, the agent downloads code from this repository's latest GitHub release and runs it as you, so whoever controls the repository (or its GitHub account) controls the agent. Checks: HTTPS from `github.com` release URLs only; SHA-256 of the zip must equal the published checksum (this detects a damaged or swapped zip, not a compromised release, because the checksum comes from the same place); the zip must carry the announced version; every script must pass a syntax check; a new major version is never applied automatically; scripts are replaced atomically and the previous ones are kept. Protect the GitHub account with two-factor authentication and leave the setting off if you do not want to trust it.
+
 ## Residual risks
 
 1. **Full Disk Access for `/bin/bash`.** Reading iCloud Drive from launchd may require granting Full Disk Access to `/bin/bash`, which then applies to every bash script run by anything on the Mac. Mitigation: grant it only if the agent logs permission errors; remove it when uninstalling. Not tested on a real Mac.

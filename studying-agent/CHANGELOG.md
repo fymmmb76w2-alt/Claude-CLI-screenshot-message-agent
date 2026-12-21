@@ -4,10 +4,6 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
-### Fixed
-- Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
-- Guide lists no longer show `guides/README.md` as a guide.
-
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -16,6 +12,14 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - `release.sh` builds and attaches `Study-Agent.zip`; the installed version of a downloaded release is shown correctly.
 - `update.sh` and the app's Update work for downloaded (non-git) folders too.
 - `.DS_Store` ignored; `release.sh` ignores untracked files.
+
+### Added (automatic updates)
+- Opt-in automatic updates (`AUTO_UPDATE=1`): once a day, at the end of a run, the agent checks the latest GitHub release, verifies the SHA-256 of `Study-Agent.zip`, and replaces its own scripts and the loaded guide atomically (previous ones are kept in `previous/`). Major versions are never applied automatically; you get a notification instead. Switch it in the setup (terminal and window), in the app's main menu, or with `control.sh autoupdate <install dir> on|off`; update right now with `<install dir>/autoupdate.sh --force`.
+- The installer copies scripts through a temporary name and renames them, so a running agent is never overwritten in place.
+
+### Fixed
+- Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
+- Guide lists no longer show `guides/README.md` as a guide.
 
 ## [0.1.0] - 2026-12-20
 

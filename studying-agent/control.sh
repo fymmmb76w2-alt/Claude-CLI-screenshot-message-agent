@@ -3,6 +3,7 @@
 # usage: control.sh status|on|off [install dir]      (install dir default: the folder of this script, else ~/.studying-agent)
 #   off: stops the launchd job and disables it, so it also stays off after logout/reboot. Files and settings are kept.
 #   on : enables the job and starts it again; it processes whatever is waiting in the watched folder.
+#   autoupdate <install dir> on|off|status: switch automatic updates (AUTO_UPDATE in config.env); `autoupdate.sh --force` updates right now
 # exit code of "status": 0 = on, 1 = off.
 CMD="${1:-status}"
 APP="${2:-$(cd "$(dirname "$0")" && pwd)}"
@@ -28,5 +29,13 @@ case "$CMD" in
     "$LC" enable "$DOMAIN/$LABEL" 2>/dev/null
     is_on || "$LC" bootstrap "$DOMAIN" "$PLIST" || { echo "could not start the agent"; exit 1; }
     echo "ON: agent running.";;
-  *) echo "usage: $0 status|on|off [install dir]"; exit 2;;
+  autoupdate)
+    case "${3:-status}" in
+      on|off)
+        v=0; [ "${3}" = on ] && v=1
+        { grep -v '^AUTO_UPDATE=' "$APP/config.env"; echo "AUTO_UPDATE=$v"; } > "$APP/.config.tmp" && chmod 600 "$APP/.config.tmp" && mv -f "$APP/.config.tmp" "$APP/config.env"
+        [ "$v" = 1 ] && echo "Automatic updates: ON (checked at most once a day)" || echo "Automatic updates: OFF";;
+      *) if grep -q '^AUTO_UPDATE=1' "$APP/config.env"; then echo "Automatic updates: ON"; else echo "Automatic updates: OFF"; fi;;
+    esac;;
+  *) echo "usage: $0 status|on|off [install dir]   |   $0 autoupdate <install dir> on|off|status"; exit 2;;
 esac

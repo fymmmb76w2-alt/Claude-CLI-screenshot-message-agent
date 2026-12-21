@@ -134,6 +134,18 @@ Guides live in `guides/` and follow `<COURSECODE>_<Subject>_Agent_Guide.md`; the
 
 Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 
+## Automatic updates (optional, off by default)
+
+When on, the agent checks the latest GitHub release once a day (at the end of a run), downloads `Study-Agent.zip`, verifies its SHA-256 against the published `Study-Agent.zip.sha256`, and replaces its own scripts and the loaded guide. It sends a notification ("Study agent updated to X"). Previous scripts stay in `<install dir>/previous/`. A new **major** version (for example 1.x to 2.x) is never installed automatically: you get a notification and update from the app. The installed version is in `<install dir>/VERSION`.
+
+```bash
+<install dir>/control.sh autoupdate <install dir> on      # or off, status
+<install dir>/autoupdate.sh --check                        # is a newer release available?
+<install dir>/autoupdate.sh --force                        # update right now
+```
+
+The same switch is a question in the setup (terminal and window) and the item "Automatic updates" in the app's main menu. Not part of auto-update: the app and installer files (`Study Agent.app`, `setup.sh`, `install.sh`); download a new release for those. To roll back, copy the files from `previous/` over the ones in the install folder and set `AUTO_UPDATE=0`.
+
 ## Turn the agent on or off
 
 ```bash
@@ -146,6 +158,7 @@ Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases pa
 ## Files
 
 - `gui.sh` and `Study Agent.app`: the graphical interface (native dialogs); the app only starts `gui.sh`
+- `autoupdate.sh`: opt-in automatic update from GitHub releases (copied to the install folder)
 - `release.sh`: maintainers: tags a release and attaches `Study-Agent.zip`
 - `setup.sh`: interactive menu (delivery, Finder folder picker, guide) that calls install.sh
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message

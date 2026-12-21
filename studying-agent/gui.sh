@@ -84,12 +84,12 @@ end run' "$1" | sed 's#/$##'
 
 # ---------- settings ----------
 load_settings() {
-  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""
+  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=0
   if [ -f "$APP/config.env" ]; then
     # shellcheck disable=SC1090
-    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${TELEGRAM_BOT_TOKEN:-}" "${TELEGRAM_CHAT_ID:-}" "${PUSHOVER_TOKEN:-}" "${PUSHOVER_USER:-}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
+    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${TELEGRAM_BOT_TOKEN:-}" "${TELEGRAM_CHAT_ID:-}" "${PUSHOVER_TOKEN:-}" "${PUSHOVER_USER:-}" "${AUTO_UPDATE:-0}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
     { IFS= read -r CUR_NOTIFY; IFS= read -r CUR_PHONE; IFS= read -r CUR_WATCH; IFS= read -r CUR_GUIDE_SRC; IFS= read -r CUR_TOPIC
-      IFS= read -r CUR_TG_TOKEN; IFS= read -r CUR_TG_CHAT; IFS= read -r CUR_PO_TOKEN; IFS= read -r CUR_PO_USER; } < "${TMPDIR:-/tmp}/sa_cfg.$$"
+      IFS= read -r CUR_TG_TOKEN; IFS= read -r CUR_TG_CHAT; IFS= read -r CUR_PO_TOKEN; IFS= read -r CUR_PO_USER; IFS= read -r CUR_AU; } < "${TMPDIR:-/tmp}/sa_cfg.$$"
     rm -f "${TMPDIR:-/tmp}/sa_cfg.$$"
   fi
 }
@@ -101,7 +101,7 @@ LABELS=("macOS banner (this computer)" "ntfy (phone push)" "iMessage" "Telegram 
 wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
   load_settings
   local step=1 i sel fidx=0 r cur var BACKFLAG=0
-  NOTIFY="$CUR_NOTIFY"; WATCH_DIR="$CUR_WATCH"; GUIDE=""; PHONE="$CUR_PHONE"; TOPIC="$CUR_TOPIC"
+  NOTIFY="$CUR_NOTIFY"; WATCH_DIR="$CUR_WATCH"; AUTO="$CUR_AU"; GUIDE=""; PHONE="$CUR_PHONE"; TOPIC="$CUR_TOPIC"
   TG_TOKEN="$CUR_TG_TOKEN"; TG_CHAT="$CUR_TG_CHAT"; PO_TOKEN="$CUR_PO_TOKEN"; PO_USER="$CUR_PO_USER"
   local defaults items choice
   while :; do
@@ -147,12 +147,18 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
         case ",$NOTIFY," in *",ntfy,"*) FV+=(TOPIC); FL+=("ntfy topic (empty = generate a random private one):"); FH+=(1); FR+=(0);; esac
         case ",$NOTIFY," in *",telegram,"*) FV+=(TG_TOKEN TG_CHAT); FL+=("Telegram bot token:" "Telegram chat id:"); FH+=(1 0); FR+=(1 1);; esac
         case ",$NOTIFY," in *",pushover,"*) FV+=(PO_TOKEN PO_USER); FL+=("Pushover application token:" "Pushover user key:"); FH+=(1 1); FR+=(1 1);; esac
-        if [ "${#FV[@]}" = 0 ]; then if [ "$BACKFLAG" = 1 ]; then BACKFLAG=0; step=3; else step=5; fi; continue; fi
+        FV+=(AUTO); FL+=("Install new releases automatically? (checked once a day, from this repository's GitHub releases)"); FH+=(b); FR+=(0)
         if [ "$fidx" -ge "${#FV[@]}" ]; then
           if [ "$BACKFLAG" = 1 ]; then BACKFLAG=0; fidx=$((${#FV[@]} - 1)); else fidx=0; step=5; continue; fi
         fi
         var="${FV[$fidx]}"; cur="${!var}"
-        r="$(ui_text "Step 4 of 5: ${FL[$fidx]}" "$cur" "${FH[$fidx]}" "Back" "Next")"
+        if [ "${FH[$fidx]}" = b ]; then
+          r="$(ui_buttons "Step 4 of 5: ${FL[$fidx]}" "Back" "No" "Yes")"
+          case "$r" in Yes) AUTO=1; r="";; No) AUTO=0; r="";; *) r="$BACK";; esac
+          if [ "$r" != "$BACK" ]; then fidx=$((fidx + 1)); continue; fi
+        else
+          r="$(ui_text "Step 4 of 5: ${FL[$fidx]}" "$cur" "${FH[$fidx]}" "Back" "Next")"
+        fi
         if [ "$r" = "$BACK" ]; then if [ "$fidx" -gt 0 ]; then fidx=$((fidx - 1)); else step=3; fi; continue; fi
         r="$(printf '%s' "$r" | tr -d '\r\n')"; [ "$var" = PHONE ] && r="${r//[[:space:]]/}"
         if [ "${FR[$fidx]}" = 1 ] && [ -z "$r" ]; then ui_msg "This value is required."; continue; fi
@@ -161,6 +167,7 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
         r="$(ui_buttons "Step 5 of 5: Summary
 
 Delivery: $NOTIFY
+Automatic updates: $([ "$AUTO" = 1 ] && echo on || echo off)
 Folder: $(safe "$WATCH_DIR")
 Guide: ${GUIDE_NAME:-No guide}
 ${PHONE:+iMessage to: $PHONE
@@ -176,7 +183,7 @@ ${PHONE:+iMessage to: $PHONE
 
 do_install() {
   local out rc
-  out="$(NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
+  out="$(AUTO_UPDATE="$AUTO" NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
     "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" </dev/null 2>&1)"; rc=$?
   out="$(safe "$out" | tail -n 14 | cut -c1-200)"
   if [ "$rc" = 0 ]; then ui_msg "Installed and running.
@@ -229,9 +236,9 @@ main() {
   while :; do
     if [ -f "$APP/config.env" ]; then
       st="$("$CONTROL_CMD" status "$APP" 2>&1)" && on=1 || on=0
-      load_settings
-      if [ "$on" = 1 ]; then items=("Turn OFF" "Change settings..." "Update..." "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: ON (watching for new files)"
-      else items=("Turn ON" "Change settings..." "Update..." "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: OFF (not watching)"; fi
+      load_settings; AUL=OFF; [ "$CUR_AU" = 1 ] && AUL=ON
+      if [ "$on" = 1 ]; then items=("Turn OFF" "Change settings..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: ON (watching for new files)"
+      else items=("Turn ON" "Change settings..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: OFF (not watching)"; fi
       choice="$(ui_list "$label
 Folder: $(safe "$CUR_WATCH")
 Delivery: $CUR_NOTIFY" 0 "Quit" "Select" "${items[0]}" "${items[@]}")"
@@ -243,6 +250,7 @@ Delivery: $CUR_NOTIFY" 0 "Quit" "Select" "${items[0]}" "${items[@]}")"
       "Turn ON") ui_msg "$("$CONTROL_CMD" on "$APP" 2>&1 | tail -n 3)";;
       "Change settings..."|"Set up the agent...") wizard;;
       "Update...") UPDATED=0; update_agent; [ "$UPDATED" = 1 ] && return 0;;
+      "Automatic updates:"*) if [ "$CUR_AU" = 1 ]; then ui_msg "$("$CONTROL_CMD" autoupdate "$APP" off 2>&1 | tail -n 2)"; else ui_msg "$("$CONTROL_CMD" autoupdate "$APP" on 2>&1 | tail -n 2)"; fi;;
       "Show agent folder (logs)") "$OPEN_CMD" "$APP" 2>/dev/null;;
       "Uninstall...") uninstall_agent;;
       *) return 0;;

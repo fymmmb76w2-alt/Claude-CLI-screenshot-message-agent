@@ -6,7 +6,7 @@ APP="${1:-$HOME/.studying-agent}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$APP/config.env" ] || { echo "no config at $APP/config.env - run install.sh first"; exit 1; }
 # notification settings: values from the stored config.env, overridable by environment variables given to this call
-NOTIFY_VARS="NOTIFY NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY"
+NOTIFY_VARS="NOTIFY NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY AUTO_UPDATE AUTO_UPDATE_HOURS"
 _env=$(for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then printf '%s=%q\n' "$_v" "${!_v}"; fi; done)
 # shellcheck disable=SC1090
 source "$APP/config.env"

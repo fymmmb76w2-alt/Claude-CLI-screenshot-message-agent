@@ -16,6 +16,11 @@ CONTROL_CMD="${CONTROL_CMD:-$HERE/control.sh}"
 TTY_IN="${SETUP_TTY:-/dev/tty}"
 if [ -r "$TTY_IN" ] && : <"$TTY_IN" 2>/dev/null; then INTERACTIVE=1; exec 3<"$TTY_IN"; else INTERACTIVE=0; exec 3<&0; fi
 MOUSE=1; [ "${NO_MOUSE:-}" = 1 ] && MOUSE=0; [ "$INTERACTIVE" = 0 ] && MOUSE=0
+# Apple Terminal's mouse reporting is unreliable (codes get printed as text): keyboard only there unless SETUP_MOUSE=1. The app (Study Agent.app) has real buttons.
+[ "${TERM_PROGRAM:-}" = Apple_Terminal ] && [ "${SETUP_MOUSE:-}" != 1 ] && MOUSE=0
+VERSION_TAG="$(git -C "$HERE" describe --tags --always --match 'agent-v*' 2>/dev/null | sed 's/^agent-v//')"; [ -n "$VERSION_TAG" ] || VERSION_TAG="$(cat "$HERE/RELEASE_VERSION" 2>/dev/null)"; [ -n "$VERSION_TAG" ] || VERSION_TAG=unknown
+# whatever an earlier run left behind (mouse reporting stuck on makes every scroll print codes): switch every mouse mode off first
+[ "$INTERACTIVE" = 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l' > "$TTY_IN"
 
 safe() { printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177'; } # strip control characters before printing untrusted text
 
@@ -36,9 +41,10 @@ clip() { local s; s="$(safe "$1")"; local w="$2"; if [ "${#s}" -gt "$w" ]; then 
 if [ "${SETUP_ASCII:-}" = 1 ]; then PTR=">"; ON="(x)"; OFF="( )"; DOT="*"; DOT0="-"; RULE="-"; else PTR="❯"; ON="◉"; OFF="○"; DOT="●"; DOT0="○"; RULE="━"; fi
 RST=$'\033[0m'; BOLD=$'\033[1m'; DIM=$'\033[2m'
 ACC=$'\033[38;5;75m'; OKC=$'\033[38;5;114m'; SELBG=$'\033[48;5;238m'; BTN=$'\033[48;5;75m\033[38;5;16m\033[1m'
-cleanup() { printf '\033[?25h'; [ "$MOUSE" = 1 ] && printf '\033[?1000l\033[?1006l'; tty_cooked; }
+cleanup() { printf '\033[?25h\033[?1000l\033[?1002l\033[?1003l\033[?1006l'; tty_cooked; }
 trap cleanup EXIT
 trap 'printf "\n"; exit 130' INT
+trap 'exit 143' TERM HUP
 
 ROW=1
 pl() { printf '%s\n' "$*"; ROW=$((ROW + 1)); }   # print one line and count it: the menu below needs to know its row
@@ -46,7 +52,7 @@ rule() { local i s="" w=$((COLS - 4)); [ "$w" -gt 60 ] && w=60; for ((i = 0; i <
 page() { # page: clear the screen, print the banner
   if [ "$FANCY" = 1 ]; then printf '\033[2J\033[H'; fi
   ROW=1; pl ""; rule
-  pl "  ${BOLD}${ACC}Study agent setup${RST}  ${DIM}install folder: $(clip "$APP" $((COLS - 40)))${RST}"
+  pl "  ${BOLD}${ACC}Study agent setup${RST}  ${DIM}v$VERSION_TAG  install folder: $(clip "$APP" $((COLS - 50)))${RST}"
   rule
 }
 step() { # step N "title"
@@ -123,6 +129,7 @@ run_menu() { # sets CUR (and CHECKED)
           case "$seq" in
             A) [ "$CUR" -gt 0 ] && CUR=$((CUR - 1));;
             B) [ "$CUR" -lt "$mx" ] && CUR=$((CUR + 1));;
+            M) read -rsn3 -t 1 seq <&3;;   # legacy (non-SGR) mouse report: three bytes, ignored
             "<") # SGR mouse: b;x;y then M (press) or m (release)
               seq=""; while IFS= read -rsn1 -t 1 key <&3; do case "$key" in M|m) break;; *) seq="$seq$key";; esac; done
               b="${seq%%;*}"; y="${seq##*;}"

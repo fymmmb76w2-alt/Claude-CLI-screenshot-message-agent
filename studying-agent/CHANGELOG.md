@@ -20,6 +20,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 ### Fixed
 - Terminal setup rebuilt on full-screen pages drawn at absolute screen positions (no more rows piling up or drifting; long values are clipped to the window width), keys and mouse reports are no longer echoed, the path prompt supports arrow keys (readline) and refuses relative or non-existing folders, a damaged saved folder is no longer offered as "Keep current".
 - Scrolling the mouse wheel in a menu no longer prints mouse codes (`^[[<64;116;24M`) or stacks copies of the menu: input echo is off while a menu is open and a menu is redrawn only when something changed.
+- Apple Terminal: mouse reporting is off by default there (it printed mouse codes as text); the menus work with the keyboard, or use `Study Agent.app` for buttons. `SETUP_MOUSE=1` forces it on. Every mouse mode is switched off when the setup starts and ends, and the setup banner shows its version.
 - `install.sh` refuses folders, install folders and phone numbers containing control characters (a path made of arrow-key escape codes used to be accepted and even created as a folder).
 - Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
 - Guide lists no longer show `guides/README.md` as a guide.

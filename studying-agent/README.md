@@ -26,7 +26,7 @@ git pull origin claude/funny-pasteur-p7faj7
 ./setup.sh
 ```
 
-`./install.sh` with no arguments starts the same menu. The menus are coloured and work with the keyboard (up/down, Enter or space, c) **and the mouse**: click an entry to toggle or select it, click the Continue button, scroll with the wheel. Mouse clicks need a terminal with mouse reporting (iTerm2, Ghostty, kitty, or Terminal.app with View > Allow Mouse Reporting enabled); `NO_MOUSE=1 ./setup.sh` forces keyboard only and `SETUP_ASCII=1` uses plain symbols. The wizard asks, one step at a time:
+`./install.sh` with no arguments starts the same menu. The menus are coloured and work with the keyboard (up/down, Enter or space, c) **and the mouse**: click an entry to toggle or select it, click the Continue button, scroll with the wheel. Mouse clicks need a terminal with mouse reporting (iTerm2, Ghostty, kitty). Apple's Terminal.app is keyboard only by default (`SETUP_MOUSE=1 ./setup.sh` forces mouse on); the window app `Study Agent.app` has real buttons. If a terminal ever prints codes like `^[[<64;116;24M` when you scroll, run `printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l'; reset`; `NO_MOUSE=1 ./setup.sh` forces keyboard only and `SETUP_ASCII=1` uses plain symbols. The wizard asks, one step at a time:
 
 1. **Delivery method(s):** macOS banner, ntfy phone push, iMessage, Telegram, Pushover (up/down to move, Enter or space to toggle, then down to Continue and Enter, or press c).
 2. **Folder to watch:** choose it in a Finder window, type the path, or keep the current one.

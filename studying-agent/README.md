@@ -35,6 +35,8 @@ git pull origin claude/funny-pasteur-p7faj7
 
 Re-run `./setup.sh` any time to change settings; the current values are the defaults. `./setup.sh <install dir>` targets another install folder (default `~/.studying-agent`). Without a terminal it falls back to numbered prompts.
 
+**Navigation in the terminal setup:** up/down or `k`/`j` move; Enter or space toggles an entry (right arrow also selects in single-choice lists); in the delivery list go down to **Continue** or press `c`. **Back** to the previous page: Backspace, left arrow or `b` (or click the Back row); in a text question type `<` and Enter. `q` quits without installing. Each question is its own page, so going back never loses what you entered earlier.
+
 ## Install without the menu
 
 ```bash

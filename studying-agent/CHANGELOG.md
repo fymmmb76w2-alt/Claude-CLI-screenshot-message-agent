@@ -5,6 +5,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 ## [Unreleased]
 
 ### Changed
+- Terminal setup navigation: every page after the first has a Back row; Backspace, left arrow or `b` goes to the previous page (typing `<` and Enter does the same in a text prompt, clicking the Back row works with the mouse), right arrow selects in single-choice lists, `q` quits. Each question is its own page and Back returns to the exact previous question, including from the summary.
 - `BusinessValuation` and `TaxesSocialSecurity` guides: new output rule 8 (one simple correct answer, never a discussion of the other options, alternatives or exceptions), conceptual and multiple-choice answers shortened to the answer plus at most one reason line, model answers trimmed accordingly.
 - Guide names no longer contain course codes: `Econometrics_Agent_Guide.md`, `TaxesSocialSecurity_Agent_Guide.md`, `BusinessValuation_Agent_Guide.md` (standard `<Subject>_Agent_Guide.md`). `guides/RENAMES` maps the old names, so installed agents (also through automatic updates) keep their guide.
 

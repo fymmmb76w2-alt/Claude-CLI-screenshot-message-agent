@@ -6,7 +6,7 @@
 
 REPO="fymmmb76w2-alt/Claude-CLI-screenshot-message-agent"
 BRANCH="main"
-FIRST_RELEASE=0.5.0   # the first release with this setup; until it is published the branch is used
+FIRST_RELEASE=0.5.1   # the first release with a complete download (the zips up to 0.5.0 were empty); until it is published the branch is used
 APP="${STUDY_AGENT_HOME:-$HOME/.studying-agent}"
 WEB="${BOOTSTRAP_WEB:-https://github.com}"; CODE="${BOOTSTRAP_CODE:-https://codeload.github.com}" # test hooks
 
@@ -48,6 +48,7 @@ main() { # everything runs from here, so a partly downloaded script does nothing
   rm -rf "$APP/app.old"; [ ! -e "$APP/app" ] || mv "$APP/app" "$APP/app.old" || die "the folder $APP/app cannot be replaced."
   mv "$src" "$APP/app" || { mv "$APP/app.old" "$APP/app" 2>/dev/null; die "the folder $APP/app cannot be written."; }
   rm -rf "$APP/app.old" "$WORK"; trap - EXIT
+  [ "${BOOTSTRAP_ONLY:-}" != 1 ] || { echo "Downloaded $v to $APP/app"; exit 0; } # for tests: do not open the setup
   if [ ! -t 0 ] && : </dev/tty 2>/dev/null; then exec </dev/tty; fi
   exec "$APP/app/setup.sh" "$APP"
 }

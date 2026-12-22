@@ -55,7 +55,7 @@ Installer and files:
 
 ## First install (`bootstrap.sh`)
 
-The one-line command downloads `bootstrap.sh` from this repository over HTTPS and runs it as you, without sudo. It installs the latest release after comparing its SHA-256 with the published one (until release 0.5.0 exists: the current code of the branch, protected by TLS only). If Claude Code is missing, Anthropic's installer (`https://claude.ai/install.sh`) runs in a second window. The sign-in is done by `claude auth login` in the browser; the scripts never see a password or token. macOS's warning about pasted commands is justified: read the script first.
+The one-line command downloads `bootstrap.sh` from this repository over HTTPS and runs it as you, without sudo. It installs the latest release after comparing its SHA-256 with the published one (until release 0.5.1 exists: the current code of the branch, protected by TLS only). If Claude Code is missing, Anthropic's installer (`https://claude.ai/install.sh`) runs in a second window. The sign-in is done by `claude auth login` in the browser; the scripts never see a password or token. macOS's warning about pasted commands is justified: read the script first.
 
 ## Permissions and the helper app
 

@@ -4,6 +4,12 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+### Fixed
+- The downloads of all releases from 0.2.0 to 0.5.0 were empty (they contained only the version number). The download button, Update and automatic updates never worked, and the install command failed from 0.5.0 on ("the download is incomplete"). The files are complete now. The failed automatic updates did not change installed agents.
+- `release.sh` unpacks the finished zip and compares every file with the repository before anything is published.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

@@ -7,6 +7,10 @@ cd "$(dirname "$0")/../studying-agent" || exit 1
 FAILS=0
 ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; FAILS=$((FAILS + 1)); fi; }
 T="$HOME/.studying-agent-test.$$"; APP="$T/agent"; W="$T/watch"; D="$T/done"; mkdir -p "$APP" "$W" "$D" "$T/bin"
+# the release zip is complete, and the published install command downloads a complete agent
+V="$(sed -n 's/^## \[\([0-9.]*\)\].*/\1/p' CHANGELOG.md | head -n 1)"
+DRY_RUN=1 ./release.sh "$V" > "$T/release.log" 2>&1; ok $? "release zip for $V is complete"; grep 'zip' "$T/release.log"
+curl -fsSL "https://raw.githubusercontent.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent/main/studying-agent/bootstrap.sh" -o "$T/live.sh" && BOOTSTRAP_ONLY=1 STUDY_AGENT_HOME="$T/live" /bin/bash "$T/live.sh" </dev/null && [ -f "$T/live/app/install.sh" ]; ok $? "the published install command downloads the agent"
 cp -R . "$T/code" && cd "$T/code" || exit 1   # work on a copy, your files are not touched
 CLIP="$(pbpaste 2>/dev/null)"
 cleanup() { [ ! -f "$APP/uninstall.sh" ] || bash "$APP/uninstall.sh" >/dev/null 2>&1; rm -rf "$T"; printf '%s' "$CLIP" | pbcopy 2>/dev/null; }

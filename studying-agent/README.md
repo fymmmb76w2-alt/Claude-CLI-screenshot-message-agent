@@ -148,6 +148,10 @@ When on, the agent checks the latest GitHub release once a day (at the end of a 
 
 New installs have it on; the setup asks explicitly (Off keeps full manual control), and an install that already stored a choice keeps it. The same switch is a question in the setup (terminal and window) and the item "Automatic updates" in the app's main menu. Not part of auto-update: the app and installer files (`Study Agent.app`, `setup.sh`, `install.sh`); download a new release for those. To roll back, copy the files from `previous/` over the ones in the install folder and set `AUTO_UPDATE=0`.
 
+## Clipboard
+
+Each answer is also copied to the clipboard (`pbcopy`), so you can paste it directly. It is copied before the messages are sent. With several files in one run the clipboard holds the last answer. Turn it off with `CLIPBOARD=0` in `<install dir>/config.env` (or `NOTIFY` stays as is; the clipboard is independent of the delivery method). The answer text is private: anything else you copy replaces it, and clipboard managers may keep a history.
+
 ## Turn the agent on or off
 
 ```bash

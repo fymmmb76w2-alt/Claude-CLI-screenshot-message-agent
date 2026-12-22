@@ -81,6 +81,14 @@ send() { # one notification per non-empty line (backends, delays and the 200-cha
   notify_text "$clean"
 }
 
+# the answer of each file is also put on the clipboard (CLIPBOARD=0 in config.env turns it off; CLIP_CMD overrides pbcopy for tests)
+to_clipboard() {
+  [ "${CLIPBOARD:-1}" = 1 ] || return 0
+  command -v "${CLIP_CMD:-pbcopy}" >/dev/null 2>&1 || return 0
+  # control characters out (the clipboard may be pasted into a terminal); UTF-8 so accents survive (launchd has no LANG)
+  printf '%s' "$1" | LC_ALL=C tr -d '\000-\010\013-\037\177' | LANG=en_US.UTF-8 "${CLIP_CMD:-pbcopy}" 2>>"$LOG" || log "WARN clipboard copy failed"
+}
+
 PROMPT_TPL='Read the file at: %s
 It contains study questions (possibly with surrounding material). You do not need the dataset and must never say you lack data: for every question give the step-by-step solution procedure in the tool and style defined by the tutor guide (for software: menus and dialogs only, never the console or scripts) to obtain and interpret the result.
 Format per question: first line "<question number>. <task name>:" then one short step per line, then a final line with what to read or decide. Every line is sent as a separate message and must be at most 200 characters.
@@ -201,6 +209,7 @@ while :; do
       mv "$f" "$FAILED/" 2>>"$LOG" || { log "ERROR could not move $base to $FAILED"; mark_handled "$base"; }
       processed=1; continue
     fi
+    to_clipboard "$answer"   # before sending: the messages take seconds (5 s apart for iMessage), the clipboard is ready at once
     send "$answer"
     place_processed "$f"; log "done $base -> $PLACED"; processed=1
   done

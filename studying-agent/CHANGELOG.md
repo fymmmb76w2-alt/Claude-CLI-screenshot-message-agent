@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+### Added
+- The answer of every processed file (single question, several questions or screenshot) is also copied to the macOS clipboard with `pbcopy`, as plain text with control characters removed and accents kept. The copy happens before the messages are sent, so it is ready at once. `CLIPBOARD=0` in `<install dir>/config.env` turns it off. With several files in one run the clipboard holds the last answer.
+
 ### Changed
 - Terminal setup navigation: every page after the first has a Back row; Backspace, left arrow or `b` goes to the previous page (typing `<` and Enter does the same in a text prompt, clicking the Back row works with the mouse), right arrow selects in single-choice lists, `q` quits. Each question is its own page and Back returns to the exact previous question, including from the summary.
 - `BusinessValuation` and `TaxesSocialSecurity` guides: new output rule 8 (one simple correct answer, never a discussion of the other options, alternatives or exceptions), conceptual and multiple-choice answers shortened to the answer plus at most one reason line, model answers trimmed accordingly.

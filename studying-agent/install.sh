@@ -36,7 +36,8 @@ if has_backend pushover && { [ -z "${PUSHOVER_TOKEN:-}" ] || [ -z "${PUSHOVER_US
   echo "NOTIFY includes pushover: set PUSHOVER_TOKEN and PUSHOVER_USER"; exit 1
 fi
 LABEL="com.studying-agent.$(printf '%s' "$APP" | shasum | cut -c1-8)"
-CLAUDE_BIN="$(command -v claude || true)"
+# the official installer puts claude in ~/.local/bin, which a fresh Mac does not have in PATH
+CLAUDE_BIN="$(command -v claude || PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin" command -v claude || true)"
 [ -x "$CLAUDE_BIN" ] || { echo "claude CLI not found in PATH (install Claude Code and log in)"; exit 1; }
 
 echo "Checking Claude CLI..."

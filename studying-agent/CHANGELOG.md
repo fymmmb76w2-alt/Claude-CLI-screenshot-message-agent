@@ -4,7 +4,12 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+### Added
+- `bootstrap.sh`, one command for a fresh Mac: installs git (Apple's Command Line Tools) and waits for it, installs Claude Code and starts the sign-in in a second Terminal window, downloads the agent and opens the setup. It can be run again; finished steps are skipped.
+
 ### Fixed
+- README install commands: the comment after `git checkout` was read as file names by zsh (`pathspec '#' did not match`), so the checkout failed and the setup was not found.
+- `install.sh` finds a freshly installed `claude` in `~/.local/bin` even when that folder is not in `PATH`.
 - Terminal setup: guide names up to 26 characters are shown in full (`FinancialMarketRegulation` was cut to `FinancialMarketRegu...`).
 
 ## [0.4.0] - 2026-12-22

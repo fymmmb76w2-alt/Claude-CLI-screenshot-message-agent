@@ -15,8 +15,21 @@ The same window is the control panel afterwards: open the app again to turn the 
 ## Requirements (per Mac)
 
 - macOS, signed into iMessage in the Messages app
-- Claude Code CLI installed and logged in (`claude` works in Terminal)
-- git (and `gh auth login` or a personal access token if the repository is private)
+- Claude Code CLI installed and logged in, and git. The command below installs both if they are missing; `Study Agent.app` does not, so on a fresh Mac run the command first
+
+## Fresh Mac: one command
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/QUIZ.ME/claude/funny-pasteur-p7faj7/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
+```
+
+The command installs whatever is missing and waits for each step before the next one:
+
+1. **git:** if it is missing, Apple's installer window opens. Click Install; the script waits until it is done.
+2. **Claude Code:** if it is missing or signed out, a second Terminal window opens, installs it and starts the sign-in in your browser. The first window waits, then continues.
+3. **Study agent:** it is downloaded to `~/quiz.me` (another folder: put `STUDY_AGENT_DIR="/full/path"` before `bash`) and the setup menu opens.
+
+If something is interrupted, run the same command again; finished steps are skipped. macOS may warn that a pasted command could be malware. The warning is generic for commands that download and run a script, and it is a good habit to check: read [`bootstrap.sh`](bootstrap.sh) first, or use the download button instead.
 
 ## Interactive setup in the terminal
 
@@ -40,9 +53,8 @@ Re-run `./setup.sh` any time to change settings; the current values are the defa
 ## Install without the menu
 
 ```bash
-git clone https://github.com/fymmmb76w2-alt/quiz.me.git
+git clone --branch claude/funny-pasteur-p7faj7 https://github.com/fymmmb76w2-alt/QUIZ.ME.git quiz.me
 cd quiz.me
-git checkout claude/funny-pasteur-p7faj7
 cd studying-agent
 ./install.sh "+420XXXXXXXXX" "/full/path/to/watch/folder" "/full/path/to/install/dir"
 ```

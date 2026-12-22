@@ -6,7 +6,7 @@ body:
       value: Try **Check permissions** in the control panel first. Remove phone numbers, ntfy topics and personal paths from everything you paste; this page is public.
   - type: textarea
     id: what
-    attributes: { label: What happened, and what did you expect? }
+    attributes: { label: "What happened, and what did you expect?" }
     validations: { required: true }
   - type: input
     id: version

@@ -7,6 +7,7 @@ cd "$(dirname "$0")/../studying-agent" || exit 1
 FAILS=0
 ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; FAILS=$((FAILS + 1)); fi; }
 T="$HOME/.studying-agent-test.$$"; APP="$T/agent"; W="$T/watch"; D="$T/done"; mkdir -p "$APP" "$W" "$D" "$T/bin"
+cp -R . "$T/code" && cd "$T/code" || exit 1   # work on a copy, your files are not touched
 CLIP="$(pbpaste 2>/dev/null)"
 cleanup() { [ ! -f "$APP/uninstall.sh" ] || bash "$APP/uninstall.sh" >/dev/null 2>&1; rm -rf "$T"; printf '%s' "$CLIP" | pbcopy 2>/dev/null; }
 trap cleanup EXIT
@@ -24,7 +25,7 @@ chmod +x "$T/bin/claude"; export PATH="$T/bin:$PATH"
 printf 'DONE_DIR=%q\n' "$D" > "$APP/config.env"
 install_agent() { NOTIFY=none CLIPBOARD=1 AUTO_UPDATE=0 CHECK_WAIT=90 HOME="$HOME" /bin/bash ./install.sh "" "$W" "$APP" guides/Econometrics_Agent_Guide.md; }
 # lib.sh puts ~/.local/bin first, where a real claude may be: the stand-in has to win
-sed -i '' 's#^export PATH="\$HOME/.local/bin:\$PATH#export PATH="$PATH:$HOME/.local/bin#' lib.sh; trap 'git checkout -q lib.sh; cleanup' EXIT
+sed -i '' 's#^export PATH="\$HOME/.local/bin:\$PATH#export PATH="$PATH:$HOME/.local/bin#' lib.sh
 install_agent; ok $? "install.sh"
 H="$APP/Study Agent Helper.app"
 grep -q '^RUNNER_KIND=app' "$APP/config.env"; ok $? "the background job uses the helper app"

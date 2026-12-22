@@ -42,7 +42,8 @@ case "$TAG" in agent-v[0-9]*.[0-9]*.[0-9]*) ;; *) log "no release found (tag '$(
 case "${TAG#agent-v}" in *[!0-9.]*) log "bad tag"; exit 0;; esac
 LATEST="${TAG#agent-v}"
 BASE="$(sed -n 's/^\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$APP_DIR/VERSION" 2>/dev/null | head -n1)"; [ -n "$BASE" ] || BASE=0.0.0
-ver_gt "$LATEST" "$BASE" || { log "up to date (installed $BASE, latest $LATEST)"; exit 0; }
+MISSING=0; if [ "$LATEST" = "$BASE" ]; then for f in $RUNTIME_FILES; do [ -f "$APP_DIR/$f" ] || MISSING=1; done; fi # an update by an older version did not know the new files
+[ "$MISSING" = 1 ] || ver_gt "$LATEST" "$BASE" || { log "up to date (installed $BASE, latest $LATEST)"; exit 0; }
 if [ "$CHECK" = 1 ]; then log "update available: $BASE -> $LATEST"; exit 0; fi
 if [ "${LATEST%%.*}" != "${BASE%%.*}" ] && [ "$BASE" != 0.0.0 ] && [ "$FORCE" = 0 ]; then
   log "new major version $LATEST is available; not applied automatically. Update with the Study Agent app."

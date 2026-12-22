@@ -4,6 +4,16 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+### Changed
+- Guides from folders contain every content only once. If a document (PowerPoint, Word, Keynote, Pages, ...) is next to a PDF with the same name, the PDF is used, and from a PowerPoint file only its speaker notes. Identical files and identical texts are used once. The end of the guide lists the duplicates.
+- How-to: preparing a folder for a guide without duplicates.
+
+### Fixed
+- Speaker notes could be assigned to the wrong slide, and slide numbers were read as notes.
+- An automatic update from 0.5.1 or older left out the files that make guides if the agent was installed from a git clone. The agent now notices missing files and adds them.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

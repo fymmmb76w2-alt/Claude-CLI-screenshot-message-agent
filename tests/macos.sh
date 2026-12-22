@@ -31,6 +31,11 @@ echo "Slovo z Wordu žluťoučký" > "$T/w.txt"; textutil -convert docx -inputen
 echo '<p:sld><a:p><a:r><a:t>Text ze snímku</a:t></a:r></a:p></p:sld>' > "$T/z/ppt/slides/slide1.xml"; (cd "$T/z" && zip -qr "$C/03 deck.pptx" ppt)
 echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -D > "$C/sub/pic.png"
 echo x > "$C/video.mp4"
+# duplicates: the PDF once more under another name, and the presentation the PDF was made from
+cp "$C/01 slides.pdf" "$C/sub/kopie.pdf"; mkdir -p "$T/z/ppt/notesSlides/_rels"
+echo '<p:notes><a:p><a:r><a:t>Poznámka řečníka</a:t></a:r></a:p></p:notes>' > "$T/z/ppt/notesSlides/notesSlide7.xml"
+echo '<Relationship Target="../slides/slide1.xml"/>' > "$T/z/ppt/notesSlides/_rels/notesSlide7.xml.rels"
+sed -i '' 's/Text ze snímku/Dvojí text/' "$T/z/ppt/slides/slide1.xml"; (cd "$T/z" && zip -qr "$C/01 slides.pptx" ppt)
 [ "$(osascript -l JavaScript split_pdf.js "$C/01 slides.pdf" "$T/piece-" 10)" = 3 ]; ok $? "a PDF with 23 pages is split into 3 files"
 [ "$(osascript -l JavaScript -e 'ObjC.import("Quartz"); function run(a) { return a.map(f => Number($.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(f)).pageCount)).join(" ") }' "$T/piece-1.pdf" "$T/piece-2.pdf" "$T/piece-3.pdf")" = "10 10 3" ]; ok $? "the files have 10, 10 and 3 pages"
 
@@ -69,6 +74,8 @@ grep -q 'žluťoučký' "$G"; ok $? "guide: Word text"
 grep -q 'Text ze snímku' "$G"; ok $? "guide: PowerPoint text"
 grep -q 'Files: input-1.jpg' "$G"; ok $? "guide: picture converted"
 grep -q '^- video.mp4 (unknown type)' "$G"; ok $? "guide: unusable files are listed"
+grep -q 'Poznámka řečníka' "$G" && ! grep -q 'Dvojí text' "$G"; ok $? "guide: PDF and PowerPoint with the same name: only the speaker notes are added"
+grep -q '^- 01 slides.pptx (01 slides.pdf is used' "$G" && grep -q '^- sub/kopie.pdf (same file as 01 slides.pdf)' "$G" && [ "$(grep -c 'Files: input-01.pdf' "$G")" = 2 ]; ok $? "guide: duplicates are used once and listed"
 [ -f "$APP/my-guides/KurzDaně1_Agent_Guide.md" ]; ok $? "guide: the setup lists it"
 install_agent >/dev/null; ok $? "second installation"
 [ "$(sed -n 's/^done=//p' "$APP/check.result" 2>/dev/null)" = 1 ]; ok $? "the job starts again at once and finishes its check"

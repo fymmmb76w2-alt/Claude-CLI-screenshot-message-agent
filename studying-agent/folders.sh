@@ -32,9 +32,25 @@ new_part() { # new_part <source name>: sets PART
   NPARTS=$((NPARTS + 1)); PART="$W/new/$(printf '%04d' "$NPARTS")"; mkdir -p "$PART"; printf '%s' "$1" | clean_text > "$PART/source"
 }
 skip_file() { printf '%s (%s)\n' "$(printf '%s' "$1" | clean_text)" "$2" >> "$W/skipped"; log "folder: skipped $1 ($2)"; }
+# every content is used once: the same file twice, the same text in two formats, or a document next to its PDF
+same_file() { printf '%s (%s)\n' "$(printf '%s' "$1" | clean_text)" "$2" >> "$W/same"; log "folder: duplicate $1 ($2)"; }
+first_with() { # first_with <hash> <source name>: prints the file that had this content first, return 0; otherwise remembers this one, return 1
+  local old; old="$(sed -n "s/^$1 //p" "$W/sums" 2>/dev/null | head -n 1)"
+  if [ -n "$old" ]; then printf '%s' "$old"; return 0; fi
+  printf '%s %s\n' "$1" "$2" >> "$W/sums"; return 1
+}
+pdf_twin() { # pdf_twin <file>: the PDF with the same name in the same subfolder, but only if it can really be read
+  local t n; t="$(STEM="${1%.*}" LC_ALL=C awk 'BEGIN { s = tolower(ENVIRON["STEM"]) ".pdf" } tolower($0) == s { print; exit }' "$W/files")"
+  [ -n "$t" ] && [ "$(fsize "$2/$t")" -le "${GUIDE_MAX_FILE_BYTES:-200000000}" ] || return 1
+  if is_dataless "$2/$t" && ! wait_ready "$2/$t"; then return 1; fi
+  rm -f "$W"/twin*; cp -- "$2/$t" "$W/twin" 2>>"$LOG" && n="$(split_pdf "$W/twin" "$W/twin-" 1000)"; rm -f "$W"/twin*
+  case "$n" in ""|*[!0-9]*|0) return 1;; esac
+  printf '%s' "$t"
+}
 add_text() { # add_text <source name> <text file>: parts of about TEXT_PER_PART bytes, cut between lines
-  local f i=0
+  local f i=0 first
   [ -n "$(LC_ALL=C tr -d '[:space:]' < "$2" | head -c 20)" ] || { skip_file "$1" "no text in it"; return; }
+  if first="$(first_with "$(clean_text < "$2" | LC_ALL=C tr -d '[:space:]' | shasum | cut -d' ' -f1)" "$1")"; then same_file "$1" "same text as $first"; return; fi
   rm -f "$W"/chunk.*
   clean_text < "$2" | LC_ALL=C fold -b -s -w 4000 | LC_ALL=C awk -v p="$W/chunk." -v max="$TEXT_PER_PART" 'BEGIN { n = 10001 } { if (s > 0 && s + length($0) + 1 > max) { close(p n); n++; s = 0 } print > (p n); s += length($0) + 1 }'
   for f in "$W"/chunk.*; do i=$((i + 1)); new_part "$1"; mv "$f" "$PART/text"; done
@@ -63,8 +79,8 @@ add_pdf() { # pieces of 10 pages, two per part; scans are large, so fewer pages 
   done
 }
 plan_folder() { # plan_folder <folder>; return 1: try again at the next run (iCloud), 2: too large
-  local rel f ext
-  NPARTS=0; IMG_PART=""; IMG_N=0; rm -rf "$W/new" "$W/skipped" "$W/files"; mkdir -p "$W/new"; : > "$W/skipped"
+  local rel f ext twin
+  NPARTS=0; IMG_PART=""; IMG_N=0; rm -rf "$W/new" "$W/skipped" "$W/files" "$W/same" "$W/sums"; mkdir -p "$W/new"; : > "$W/skipped"
   if [ -n "$(find -P "$1" -name '.*.icloud' 2>/dev/null | head -n 1)" ]; then
     find -P "$1" -name '.*.icloud' 2>/dev/null | while IFS= read -r f; do icloud_download "$f"; done
     log "folder: waiting for iCloud files"; return 1
@@ -77,6 +93,15 @@ plan_folder() { # plan_folder <folder>; return 1: try again at the next run (iCl
     if is_dataless "$f" && ! wait_ready "$f"; then log "folder: waiting for iCloud: $rel"; return 1; fi
     ext="$(printf '%s' "${rel##*.}" | tr 'A-Z' 'a-z')"; rm -f "$W/in" "$W/out"
     cp -P -- "$f" "$W/in" 2>>"$LOG" && [ ! -L "$W/in" ] || { skip_file "$rel" "it cannot be opened"; continue; }
+    if twin="$(first_with "$(shasum < "$W/in" | cut -d' ' -f1)" "$rel")"; then same_file "$rel" "same file as $twin"; continue; fi
+    case "$ext" in pptx|ppt|key|docx|doc|odt|rtf|pages)
+      if twin="$(pdf_twin "$rel" "$1")"; then
+        if [ "$ext" = pptx ] && perl "$CODE_DIR/office_text.pl" notes "$W/in" > "$W/out" 2>>"$LOG"; then # a PDF has no speaker notes
+          same_file "$rel" "$twin is used, from this file only the speaker notes"; add_text "$rel, speaker notes" "$W/out"
+        else same_file "$rel" "$twin is used"; fi
+        continue
+      fi;;
+    esac
     case "$ext" in
       pdf) add_pdf "$rel";;
       md|markdown|txt|csv|tsv|tex|srt|vtt|r|py|sql|json|xml) add_text "$rel" "$W/in";;
@@ -138,6 +163,7 @@ write_guide() { # write_guide <folder name> <output file>
     cat "$CODE_DIR/base_rules.md"; printf '\n### Model answers (copy this style)\n\n'; cat "$ex"
     printf '\n\n---\n'; cat "$body"
     if [ -s "$W/skipped" ]; then printf '\n---\n\nFiles that are not included:\n\n'; sed 's/^/- /' "$W/skipped"; fi
+    if [ -s "$W/same" ]; then printf '\n---\n\nDuplicates, used only once:\n\n'; sed 's/^/- /' "$W/same"; fi
   } > "$2"
 }
 
@@ -185,6 +211,8 @@ build_guide() { # build_guide <folder> <signature>
   msg="Guide finished: ${where##*/} in $(basename "$(dirname "$where")")"
   if [ -s "$W/skipped" ]; then msg="$msg
 Not included: $(wc -l < "$W/skipped" | tr -d ' ') file(s) or parts; the list is at the end of the guide"; fi
+  if [ -s "$W/same" ]; then msg="$msg
+Duplicates used only once: $(wc -l < "$W/same" | tr -d ' ')"; fi
   send "$msg
 To use it: control panel > Change settings > step 3, Guide"
   rm -rf "$W"

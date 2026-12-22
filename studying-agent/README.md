@@ -161,13 +161,22 @@ Drop a **folder** with your course material into the watched folder. The agent r
 2. You get one message when it starts and one when the guide is finished. The folder is then moved to Downloads too.
 3. To use the guide: control panel > **Change settings** > step 3, **Guide**. It is in the list under its name.
 
+**Prepare the folder, so that nothing is in the guide twice:**
+
+- **One version of each lecture.** Prefer the PDF: charts and pictures are read only from a PDF.
+- **PDF and PowerPoint of the same lecture:** give them the same name and keep them in the same subfolder (`lecture 1.pdf`, `lecture 1.pptx`). The agent then uses the PDF, and from the PowerPoint file only the speaker notes. The same holds for Word, Keynote and Pages files next to their PDF.
+- **Two different documents need different names.** The same name means the same content, so an older PDF next to a newer PowerPoint file would win.
+- **Leave out** older versions, exports of single chapters and your own summary of the same slides. The agent recognizes identical files and identical texts under any name, but not the same topic in other words.
+
+Skipped duplicates are listed at the end of the guide.
+
 **What is in the guide:** the title, the answer rules (always the text of [`base_rules.md`](base_rules.md)), five model answers for the course, and the knowledge base: one section per file. Files that could not be used are listed at the end with the reason. **Check the guide before you rely on it**: it is an automatic summary. The material is the only source; a calculation in it that is wrong by its own numbers is marked `(!)`.
 
 | Read | Not read |
 |---|---|
 | PDF, Word (`docx`, `doc`), `odt`, `rtf`, PowerPoint (`pptx`), Excel (`xlsx`), text, Markdown, CSV, HTML, images (PNG, JPEG, HEIC, ...) | Keynote, Pages, Numbers, `ppt`, `xls`: export them as PDF. PDFs with a password, video, audio |
 
-From PowerPoint only text and speaker notes are read, not pictures. If the slides have important charts, export them as PDF.
+Without a PDF of the same name, from PowerPoint only text and speaker notes are read, not pictures. If the slides have important charts, export them as PDF.
 
 **Usage:** the material is worked through in parts (20 PDF pages, about 50 000 characters of text, or 5 images), and each part is one request to Claude under your account, plus one for the model answers. A folder with more than 80 parts is refused. If the usage limit is reached, the folder goes to `.failed`; finished parts are kept for 14 days, so move it back later and it continues.
 

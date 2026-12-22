@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# usage: office_text.pl pptx|xlsx <file>     prints the text of a presentation (by slide) or of a workbook (by row)
+# usage: office_text.pl pptx|notes|xlsx <file>     prints the text of a presentation (by slide), only its speaker notes, or a workbook (by row)
 # Reads the zip parts through `unzip -p`; core Perl only. Every part is read up to 20 MB.
 use strict; use warnings;
 my ($kind, $file) = @ARGV;
@@ -8,14 +8,19 @@ sub plain { my $s = shift; $s =~ s/<[^>]*>//g; $s =~ s/&lt;/</g; $s =~ s/&gt;/>/
 open(my $l, '-|', 'unzip', '-Z1', $file) or exit 1; my @names = map { chomp; $_ } <$l>; close $l;
 sub numbered { my $re = shift; map { $_->[1] } sort { $a->[0] <=> $b->[0] } map { /$re/ ? [$1, $_] : () } @names }
 my $out = 0;
-if ($kind eq 'pptx') {
+if ($kind eq 'pptx' || $kind eq 'notes') {
+  my %notes; # the numbers of notes and slides differ: the link is in the .rels file
+  for my $q (numbered(qr{^ppt/notesSlides/notesSlide(\d+)\.xml$})) {
+    my ($m) = $q =~ /(\d+)\.xml$/; $notes{$1} = $q if part("ppt/notesSlides/_rels/notesSlide$m.xml.rels") =~ m{slides/slide(\d+)\.xml};
+  }
   for my $p (numbered(qr{^ppt/slides/slide(\d+)\.xml$})) {
     my ($n) = $p =~ /(\d+)\.xml$/; my @t;
-    for my $q ($p, "ppt/notesSlides/notesSlide$n.xml") {
-      next unless grep { $_ eq $q } @names;
-      my $x = part($q); push @t, "Notes:" if $q ne $p;
+    for my $q ($kind eq 'pptx' ? $p : (), $notes{$n} || ()) {
+      my $x = part($q); $x =~ s{<a:fld .*?</a:fld>}{}gs if $q ne $p; # the slide number is not a note
+      push @t, "Notes:" if $q ne $p && $x =~ m{<a:t[^>]*>[^<]*\S[^<]*</a:t>};
       while ($x =~ m{<a:p[ >](.*?)</a:p>}gs) { my $y = $1; my $s = join '', map { plain($_) } $y =~ m{<a:t[^>]*>(.*?)</a:t>}gs; push @t, $s if $s =~ /\S/ }
     }
+    next if !@t && $kind eq 'notes';
     print "Slide $n\n", join("\n", @t), "\n\n"; $out += @t;
   }
 } elsif ($kind eq 'xlsx') {

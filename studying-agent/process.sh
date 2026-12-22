@@ -1,5 +1,5 @@
 #!/bin/bash
-# Evaluates new files in $WATCH_DIR with Claude and sends the answers (iMessage and/or other notifiers, see notify.sh).
+# Evaluates new files in $WATCH_DIR with Claude and sends the answers (see notify.sh for the delivery methods).
 set -u
 umask 077 # logs, session ids, staged copies: owner only
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -17,15 +17,28 @@ HANDLED="$APP_DIR/handled.list"  # names answered but impossible to move: never 
 FAILED="$WATCH_DIR/.failed"
 STAGE="$APP_DIR/stage"
 # shellcheck disable=SC1091
-source "$APP_DIR/notify.sh" # notify_text: delivers through every backend listed in $NOTIFY (default imessage)
+source "$APP_DIR/notify.sh" # notify_text: delivers through every backend listed in $NOTIFY
 mkdir -p "$(dirname "$LOG")"
 # control characters (ESC, newlines) in file names or tool output must not forge log lines or terminal escapes
 log() { printf '%s %s\n' "$(date '+%F %T')" "$(printf '%s' "$*" | LC_ALL=C tr -d '\000-\037\177')" >> "$LOG"; }
-# macOS privacy (TCC) blocks launchd-spawned bash from ~/Documents without Full Disk Access
-if ! ls "$WATCH_DIR" >/dev/null 2>>"$LOG"; then
-  log "ERROR cannot read $WATCH_DIR - grant Full Disk Access to /bin/bash"; exit 1
+# the launchd job starts this through an applet whose PATH is minimal
+if [ -n "${AGENT_PATH:-}" ]; then export PATH="$AGENT_PATH"; fi
+# a problem is never silent: it is shown once as a banner, and the control panel shows it until it is solved
+problem() { # problem access|delivery "<text>"
+  log "PROBLEM $2"
+  [ "$(cat "$APP_DIR/problem.$1" 2>/dev/null)" = "$2" ] && return 0
+  printf '%s' "$2" > "$APP_DIR/problem.$1"
+  ( _notify_try macos "$2" "Study agent: action needed" ) >/dev/null 2>&1 || true
+}
+# requested by the setup: ask for every permission now and report the result (see check.sh)
+if [ -f "$APP_DIR/check.request" ] && [ -f "$APP_DIR/check.sh" ]; then
+  _m="$(cat "$APP_DIR/check.request")"; rm -f "$APP_DIR/check.request"; bash "$APP_DIR/check.sh" "$_m"
 fi
-mkdir -p "$FAILED" 2>>"$LOG" || { log "ERROR cannot create $FAILED - grant Full Disk Access to /bin/bash"; exit 1; }
+if [ ! -d "$WATCH_DIR" ]; then problem access "The watched folder no longer exists. Open the control panel and choose Change settings."; exit 1; fi
+if ! ls "$WATCH_DIR" >/dev/null 2>>"$LOG" || ! mkdir -p "$FAILED" 2>>"$LOG"; then
+  problem access "macOS blocks access to the watched folder. Open the control panel and choose Check permissions."; exit 1
+fi
+rm -f "$APP_DIR/problem.access"
 # watching the processed-files folder itself would re-process every moved file ("name 2.png") forever
 _w="$(cd -P "$WATCH_DIR" 2>/dev/null && pwd)"; _d="$(mkdir -p "$DONE_DIR" 2>/dev/null; cd -P "$DONE_DIR" 2>/dev/null && pwd)"
 if [ -n "$_w" ] && [ "$_w" = "$_d" ]; then
@@ -35,7 +48,7 @@ fi
 # Downloads is privacy-protected too; a failure here is not fatal (files then fall back to $FALLBACK)
 probe="$DONE_DIR/.studying-agent-probe.$$"
 if ! { mkdir -p "$DONE_DIR" && : > "$probe" && rm -f "$probe"; } 2>>"$LOG"; then
-  log "WARN cannot write to $DONE_DIR - grant Full Disk Access to /bin/bash; processed files will fall back to $FALLBACK"
+  log "WARN cannot write to $DONE_DIR (choose Check permissions in the control panel); processed files go to $FALLBACK"
 fi
 
 # single instance: the lock holds the owner's pid; a lock whose owner is gone (crash) is taken over
@@ -205,11 +218,12 @@ while :; do
     rm -rf "$STAGE"
     if [ $rc -ne 0 ] || [ -z "${answer//[[:space:]]/}" ] || [ "$(printf '%s' "$answer" | tr -d '[:space:]')" = UNREADABLE ]; then
       log "FAILED $base"
+      send "Could not answer $base. It is in the .failed folder; details are in agent.log."
       mv "$f" "$FAILED/" 2>>"$LOG" || { log "ERROR could not move $base to $FAILED"; mark_handled "$base"; }
       processed=1; continue
     fi
     to_clipboard "$answer"   # before sending: the messages take seconds (5 s apart for iMessage), the clipboard is ready at once
-    send "$answer"
+    if send "$answer"; then rm -f "$APP_DIR/problem.delivery"; else problem delivery "An answer could not be delivered. Open the control panel and choose Check permissions."; fi
     place_processed "$f"; log "done $base -> $PLACED"; processed=1
   done
   # rescan only if something was handled (new files may have arrived meanwhile)

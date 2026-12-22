@@ -9,7 +9,7 @@ case "$V" in *[!0-9.]*) echo "version must be digits and dots"; exit 2;; esac
 TAG="agent-v$V"
 cd "$HERE"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "working tree not clean: commit first"; exit 1; }
-SHA="$(git rev-parse HEAD)"
+SHA="$(git rev-parse HEAD)"; P="$(git rev-parse --show-prefix)"; P="${P%/}" # this folder inside the repository (empty at the top)
 git fetch --quiet origin
 git branch -r --contains "$SHA" 2>/dev/null | grep -q . || { echo "commit $SHA is not pushed: git push first"; exit 1; }
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "tag $TAG already exists"; exit 1; }
@@ -19,7 +19,7 @@ REPO="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##
 echo "Release $TAG of $REPO at ${SHA:0:7}"; printf '%s\n' "$NOTES"
 [ "${DRY_RUN:-}" = 1 ] && { echo "(dry run)"; exit 0; }
 # the download: folder "Study Agent" (app, scripts, guides) with the version inside
-BUILD="$(mktemp -d)"; ( cd "$BUILD" && mkdir x && git -C "$HERE" archive --format=tar --prefix="Study Agent/" "$SHA:studying-agent" | tar -x -C x && printf '%s' "$V" > "x/Study Agent/RELEASE_VERSION" && cd x && zip -qr -X ../Study-Agent.zip "Study Agent" && cd .. && { shasum -a 256 Study-Agent.zip 2>/dev/null || sha256sum Study-Agent.zip; } > Study-Agent.zip.sha256 )
+BUILD="$(mktemp -d)"; ( cd "$BUILD" && mkdir x && git -C "$HERE" archive --format=tar --prefix="Study Agent/" "$SHA:$P" | tar -x -C x && printf '%s' "$V" > "x/Study Agent/RELEASE_VERSION" && cd x && zip -qr -X ../Study-Agent.zip "Study Agent" && cd .. && { shasum -a 256 Study-Agent.zip 2>/dev/null || sha256sum Study-Agent.zip; } > Study-Agent.zip.sha256 )
 [ -s "$BUILD/Study-Agent.zip" ] || { echo "could not build Study-Agent.zip (zip installed?)"; exit 1; }
 gh api -X POST "repos/$REPO/releases" -f tag_name="$TAG" -f target_commitish="$SHA" -f name="Study agent $V" -f body="$NOTES" --jq '.html_url'
 gh release upload "$TAG" "$BUILD/Study-Agent.zip" "$BUILD/Study-Agent.zip.sha256" --clobber

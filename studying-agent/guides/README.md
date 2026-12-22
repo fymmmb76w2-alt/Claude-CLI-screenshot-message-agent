@@ -31,6 +31,8 @@ The 200-character line limit is enforced by the agent itself, not by the guide.
 
 ## Add a guide
 
+Only for guides that everyone should get. For your own file use **Choose my own file** in the setup; nothing has to be pushed.
+
 1. Create the file with the standard name and the structure above.
 2. Add it to the table above and a line to `[Unreleased]` in `../CHANGELOG.md`.
 3. Commit, then `./update.sh <install dir>` on each Mac and choose it in `./setup.sh`.

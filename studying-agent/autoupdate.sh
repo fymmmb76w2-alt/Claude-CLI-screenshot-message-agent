@@ -10,9 +10,9 @@ APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1090
 source "${STUDY_AGENT_CONF:-$APP_DIR/config.env}" 2>/dev/null || exit 0
 LOG="$APP_DIR/agent.log"
-REPO="${AU_REPO:-fymmmb76w2-alt/QUIZ.ME}"
+REPO="${AU_REPO:-${UPDATE_REPO:-fymmmb76w2-alt/QUIZ.ME}}"
 STAMP="$APP_DIR/autoupdate.stamp"
-RUNTIME_FILES="process.sh notify.sh send_imessage.applescript notify_macos.applescript control.sh uninstall.sh autoupdate.sh"
+RUNTIME_FILES="process.sh notify.sh send_imessage.applescript notify_macos.applescript control.sh check.sh uninstall.sh autoupdate.sh"
 FORCE=0; CHECK=0
 for a in "$@"; do case "$a" in --force) FORCE=1;; --check) CHECK=1;; esac; done
 log() { printf '%s autoupdate: %s\n' "$(date '+%F %T')" "$(printf '%s' "$*" | LC_ALL=C tr -d '\000-\037\177')" >> "$LOG"; [ -t 1 ] && printf '%s\n' "$*"; }
@@ -68,10 +68,15 @@ for f in $RUNTIME_FILES; do
   cp "$SRC/$f" "$APP_DIR/.new.$f" && case "$f" in *.sh) chmod 755 "$APP_DIR/.new.$f";; esac && mv -f "$APP_DIR/.new.$f" "$APP_DIR/$f" || { log "could not replace $f"; exit 1; }
 done
 # the loaded guide: the same guide from the new release (a renamed file is found through guides/RENAMES)
+case "${GUIDE_SRC:-}" in "$APP_DIR/my-guides/"*) GUIDE_SRC="";; esac # your own guide is never replaced
 if [ -n "${GUIDE_SRC:-}" ] && [ -f "$APP_DIR/guide.md" ]; then
   gb="$(basename "$GUIDE_SRC")"; ng=""
   gn="$(renamed_guide "$SRC/guides" "$gb")"; [ -f "$SRC/guides/$gn" ] && ng="$SRC/guides/$gn"
   if [ -n "$ng" ]; then cp "$ng" "$APP_DIR/.new.guide.md" && mv -f "$APP_DIR/.new.guide.md" "$APP_DIR/guide.md"; else log "guide $gb not in the new release; kept the old one"; fi
+fi
+# the setup and the control panel (installed by the one-line command): replace that copy too
+if [ -d "$APP_DIR/app" ]; then
+  rm -rf "$APP_DIR/previous/app"; mv "$APP_DIR/app" "$APP_DIR/previous/app" && { mv "$SRC" "$APP_DIR/app" || mv "$APP_DIR/previous/app" "$APP_DIR/app"; }
 fi
 printf '%s' "$LATEST" > "$APP_DIR/VERSION"
 log "updated $BASE -> $LATEST (previous scripts in $APP_DIR/previous)"

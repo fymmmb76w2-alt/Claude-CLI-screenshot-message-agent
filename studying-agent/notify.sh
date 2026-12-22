@@ -6,14 +6,13 @@
 # NOTIFY = comma separated backends (default "imessage"):
 #   imessage  PHONE (+ send_imessage.applescript)           sends to your phone via Messages.app
 #   macos     banner on this Mac via notify_macos.applescript   [MACOS_SOUND=Glass for a sound]
+#   none      no messages (clipboard only)
 #   ntfy      NTFY_TOPIC [NTFY_SERVER=https://ntfy.sh] [NTFY_PRIORITY] [NTFY_TOKEN]
-#   telegram  TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
-#   pushover  PUSHOVER_TOKEN, PUSHOVER_USER
 # Every line is hard-split at 200 chars and delivered as its own notification.
 # Delay between lines (seconds): imessage IMESSAGE_DELAY or SEND_DELAY (5); others <NAME>_DELAY or NOTIFY_DELAY (1).
 # Backends run in parallel; one failing never stops the others. Failures are logged, never fatal.
 # Test hooks: SEND_CMD (imessage: called as `$SEND_CMD "<line>" "<phone>"`), MACOS_CMD (`<line>` `<title>`),
-#             CURL_CMD (replaces curl for ntfy/telegram/pushover), TELEGRAM_API (base URL).
+#             CURL_CMD (replaces curl for ntfy).
 # Must stay compatible with bash 3.2 (macOS).
 
 NOTIFY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,41 +59,18 @@ notify_ntfy() { # $1 line, $2 title
   out=$(_curl "${args[@]}" 2>&1 >/dev/null) || { _nlog "ntfy: curl failed: $out"; return 1; }
 }
 
-notify_telegram() { # $1 line
-  [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ] || { _nlog "telegram: TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID not set"; return 1; }
-  local out url="${TELEGRAM_API:-https://api.telegram.org}/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
-  out=$(_curl -sS --max-time "${NOTIFY_TIMEOUT:-15}" -X POST "$url" \
-        --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$1" 2>&1) \
-    || { _nlog "telegram: curl failed: ${out//"$TELEGRAM_BOT_TOKEN"/***}"; return 1; }
-  case "$out" in *'"ok":true'*) return 0;; esac
-  _nlog "telegram: API error: ${out//"$TELEGRAM_BOT_TOKEN"/***}"; return 1
-}
-
-notify_pushover() { # $1 line, $2 title
-  [ -n "${PUSHOVER_TOKEN:-}" ] && [ -n "${PUSHOVER_USER:-}" ] || { _nlog "pushover: PUSHOVER_TOKEN/PUSHOVER_USER not set"; return 1; }
-  local out
-  out=$(_curl -sS --max-time "${NOTIFY_TIMEOUT:-15}" https://api.pushover.net/1/messages.json \
-        --form-string "token=$PUSHOVER_TOKEN" --form-string "user=$PUSHOVER_USER" \
-        --form-string "title=$2" --form-string "message=$1" 2>&1) \
-    || { _nlog "pushover: curl failed: $out"; return 1; }
-  case "$out" in *'"status":1'*) return 0;; esac
-  _nlog "pushover: API error: $out"; return 1
-}
-
 _notify_delay() {
   case "$1" in
     imessage) printf '%s' "${IMESSAGE_DELAY:-${SEND_DELAY:-5}}";;
     macos)    printf '%s' "${MACOS_DELAY:-${NOTIFY_DELAY:-1}}";;
     ntfy)     printf '%s' "${NTFY_DELAY:-${NOTIFY_DELAY:-1}}";;
-    telegram) printf '%s' "${TELEGRAM_DELAY:-${NOTIFY_DELAY:-1}}";;
-    pushover) printf '%s' "${PUSHOVER_DELAY:-${NOTIFY_DELAY:-1}}";;
   esac
 }
 
 _notify_try() { # $1 backend, $2 line, $3 title; network backends get one retry
   "notify_$1" "$2" "$3" && return 0
   case "$1" in
-    ntfy|telegram|pushover) sleep "${NOTIFY_RETRY_DELAY:-5}"; "notify_$1" "$2" "$3" && return 0;;
+    ntfy) sleep "${NOTIFY_RETRY_DELAY:-5}"; "notify_$1" "$2" "$3" && return 0;;
   esac
   return 1
 }
@@ -123,9 +99,12 @@ notify_text() {
   local IFS=','
   for b in $list; do
     case "$b" in
-      imessage|macos|ntfy|telegram|pushover) ;;
-      "") continue;;
-      *) _nlog "NOTIFY: unknown backend '$b' (use imessage,macos,ntfy,telegram,pushover)"; rc=1; continue;;
+      imessage|macos|ntfy) ;;
+      ""|none) continue;;
+      telegram|pushover) # removed in 0.5.0: an updated agent must not go silent
+        case ",$list," in *,macos,*) continue;; esac
+        _nlog "NOTIFY: $b is no longer supported, using a macOS banner; choose another delivery method in the setup"; b=macos; list="$list,macos";;
+      *) _nlog "NOTIFY: unknown backend '$b' (use imessage,macos,ntfy)"; rc=1; continue;;
     esac
     ( IFS=$' \t\n'; _notify_run_backend "$b" "$lines" ) &
     pids="$pids $!"
@@ -138,7 +117,7 @@ notify_text() {
 # --- direct run: bash notify.sh "text"  (test notifications through every configured backend) ---
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   [ $# -ge 1 ] || { echo "usage: [NOTIFY=ntfy,macos] bash notify.sh \"text\""; exit 2; }
-  _keep=NOTIFY\ NTFY_SERVER\ NTFY_TOPIC\ NTFY_TOKEN\ NTFY_PRIORITY\ TELEGRAM_BOT_TOKEN\ TELEGRAM_CHAT_ID\ PUSHOVER_TOKEN\ PUSHOVER_USER\ NOTIFY_DELAY\ SEND_DELAY
+  _keep=NOTIFY\ NTFY_SERVER\ NTFY_TOPIC\ NTFY_TOKEN\ NTFY_PRIORITY\ NOTIFY_DELAY\ SEND_DELAY
   _saved=$(for _v in $_keep; do if [ -n "${!_v+x}" ]; then printf '%s=%q\n' "$_v" "${!_v}"; fi; done)
   CONF="${STUDY_AGENT_CONF:-$NOTIFY_DIR/config.env}"
   # shellcheck disable=SC1090

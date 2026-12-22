@@ -4,9 +4,26 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
+- One command from a fresh Mac to the setup screen: `bootstrap.sh` needs no git, downloads the latest release (SHA-256 checked) to `<install dir>/app` and opens the setup. Claude Code and the sign-in are the first page of the setup, only if they are missing.
+- Permissions and test page: the background job itself asks for every permission during the setup, sends a test message and shows live what works. Each failure is explained, with a button to the right System Settings page. Repeat it with **Check permissions** in the control panel or `./setup.sh --check`.
+- `Study Agent Helper.app`, built during the installation: macOS shows its normal questions for it, so `/bin/bash` no longer needs Full Disk Access.
+- Your own guide from a Finder window (Markdown or text). It stays on the Mac and is never replaced by an update.
+- The iMessage number can be picked from your contacts. Numbers are checked for a country code.
+- Copy to clipboard is a toggle on the first page; the clipboard alone, without messages, is allowed.
+- New folder in my home (`~/Study Agent`) as a choice for the watched folder.
+- Problems are never silent: one banner and a line in the control panel when the folder is blocked or missing or an answer cannot be delivered; a file that could not be answered is announced.
+
 - Control panel in the terminal: opens by itself after the installation (no Enter), and has two new entries. **Change settings** goes back to the setup with the current choices filled in (Back on the first page returns to the panel). **Update now** looks for a new version, installs it with the stored settings and restarts the panel; an agent that is off stays off. The panel shows the installed version, and the installer's output is kept in `<install dir>/install.log`.
-- `bootstrap.sh`, one command for a fresh Mac: installs git (Apple's Command Line Tools) and waits for it, installs Claude Code and starts the sign-in in a second Terminal window, downloads the agent and opens the setup. It can be run again; finished steps are skipped.
+
+### Changed
+- Colours follow the light or dark background of the terminal, with readable contrast on both; plain bold and inverted text if it cannot be detected (`SETUP_THEME=light|dark|plain`).
+- The window app has the same new choices, the Claude sign-in and the permission check.
+
+### Removed
+- Telegram and Pushover. An installation that used them continues with its other methods, or with the macOS banner.
 
 ### Fixed
 - `update.sh` and the app's Update never downloaded anything in a git clone (they looked for `.git` in the wrong folder and only reinstalled the code already there). They now fetch, show the changes and ask, as documented.

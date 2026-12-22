@@ -1,6 +1,6 @@
 # studying-agent
 
-Watches a folder on a Mac. For each new file, Claude answers the questions in it and the answers are sent by iMessage, one message per line (`1 - answer`), 5 seconds apart. Processed files move to your Downloads folder (`~/Downloads`, resolved at runtime; an existing file is never overwritten: a name clash becomes `name 2.png`). Failures move to `.failed/` inside the watched folder.
+Watches a folder on a Mac. For each new file, Claude answers the questions in it and the answers are delivered line by line: as a macOS banner, a phone push (ntfy) or iMessage, and on the clipboard. Processed files move to your Downloads folder (`~/Downloads`, resolved at runtime; an existing file is never overwritten: a name clash becomes `name 2.png`). Failures move to `.failed/` inside the watched folder.
 
 ## Download and open (no terminal)
 
@@ -12,43 +12,34 @@ Watches a folder on a Mac. For each new file, Claude answers the questions in it
 
 The same window is the control panel afterwards: open the app again to turn the agent off or on, change any setting (the wizard starts with your current values), update, open the log folder or uninstall. The folder can be moved anywhere (for example Applications) before the first start. Everything below (terminal commands) does the same and stays available.
 
-## Requirements (per Mac)
-
-- macOS, signed into iMessage in the Messages app
-- Claude Code CLI installed and logged in, and git. The command below installs both if they are missing; `Study Agent.app` does not, so on a fresh Mac run the command first
-
-## Fresh Mac: one command
+## Install with one command
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/QUIZ.ME/claude/funny-pasteur-p7faj7/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
 ```
 
-The command installs whatever is missing and waits for each step before the next one:
+Needs a Mac and a Claude account, nothing else: no git, no administrator password, nothing to adjust in the command. The next thing you see is the setup. It is also the way to repair or reinstall: settings are kept.
 
-1. **git:** if it is missing, Apple's installer window opens. Click Install; the script waits until it is done.
-2. **Claude Code:** if it is missing or signed out, a second Terminal window opens, installs it and starts the sign-in in your browser. The first window waits, then continues.
-3. **Study agent:** it is downloaded to `~/quiz.me` (another folder: put `STUDY_AGENT_DIR="/full/path"` before `bash`) and the setup menu opens.
+macOS may warn that a pasted command could be malware. The warning is generic for commands that download and run a script. Checking is a good habit: read [`bootstrap.sh`](bootstrap.sh) first, or use the download button above.
 
-If something is interrupted, run the same command again; finished steps are skipped. macOS may warn that a pasted command could be malware. The warning is generic for commands that download and run a script, and it is a good habit to check: read [`bootstrap.sh`](bootstrap.sh) first, or use the download button instead.
+What the setup asks, one page at a time:
 
-## Interactive setup in the terminal
+| Page | What happens |
+|---|---|
+| Claude (only if needed) | A second Terminal window installs Claude Code and opens the sign-in in your browser. The setup continues by itself when you are signed in |
+| 1. Delivery | Toggles (green dot = on): macOS banner, ntfy phone push, iMessage, copy to clipboard. The clipboard alone is enough |
+| 2. Folder | Choose it in a Finder window, create `~/Study Agent`, type a path, or keep the current one |
+| 3. Guide | One of the guides in `guides/`, **your own Markdown or text file** from a Finder window, or none |
+| 4. Details | iMessage: pick the number **from your contacts** or type it. ntfy: the topic. Then automatic updates on or off, and a summary |
+| 5. Permissions and test | macOS shows its questions now; choose Allow in each. The page shows live what works, sends a test message, and explains every point that does not work, with a button to the right System Settings page |
 
-```bash
-cd quiz.me/studying-agent
-git pull origin claude/funny-pasteur-p7faj7
-./setup.sh
-```
+Then the control panel opens (see below).
 
-`./install.sh` with no arguments starts the same menu. The menus are coloured and work with the keyboard (up/down, Enter or space, c) **and the mouse**: click an entry to toggle or select it, click the Continue button, scroll with the wheel. Mouse clicks need a terminal with mouse reporting (iTerm2, Ghostty, kitty). Apple's Terminal.app is keyboard only by default (`SETUP_MOUSE=1 ./setup.sh` forces mouse on); the window app `Study Agent.app` has real buttons. If a terminal ever prints codes like `^[[<64;116;24M` when you scroll, run `printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l'; reset`; `NO_MOUSE=1 ./setup.sh` forces keyboard only and `SETUP_ASCII=1` uses plain symbols. The wizard asks, one step at a time:
+**Keys:** up/down or `k`/`j` move; Enter or space toggles an entry (right arrow also selects in single-choice lists); in the delivery list go down to **Continue** or press `c`. **Back:** Backspace, left arrow or `b` (or click the Back row); in a text question type `<` and Enter. `q` quits. Mouse clicks work in terminals with mouse reporting (iTerm2, Ghostty, kitty); Apple's Terminal is keyboard only unless you set `SETUP_MOUSE=1`.
 
-1. **Delivery method(s):** macOS banner, ntfy phone push, iMessage, Telegram, Pushover (up/down to move, Enter or space to toggle, then down to Continue and Enter, or press c).
-2. **Folder to watch:** choose it in a Finder window, type the path, or keep the current one.
-3. **Tutor guide:** pick one of the files in `guides/`, or none.
-4. **Details** for the chosen methods (phone number, ntfy topic, bot tokens), then a summary and a confirmation before it installs.
+**Colours** follow the background of your terminal, light or dark. If it cannot be detected, the setup uses only bold and inverted text. Force it with `SETUP_THEME=light`, `dark` or `plain`; `SETUP_ASCII=1` uses plain symbols.
 
-Re-run `./setup.sh` any time to change settings; the current values are the defaults. `./setup.sh <install dir>` targets another install folder (default `~/.studying-agent`). Without a terminal it falls back to numbered prompts.
-
-**Navigation in the terminal setup:** up/down or `k`/`j` move; Enter or space toggles an entry (right arrow also selects in single-choice lists); in the delivery list go down to **Continue** or press `c`. **Back** to the previous page: Backspace, left arrow or `b` (or click the Back row); in a text question type `<` and Enter. `q` quits without installing. Each question is its own page, so going back never loses what you entered earlier.
+**From a git clone** (developers): `./setup.sh` in this folder starts the same setup. `./setup.sh <install dir>` targets another install folder (default `~/.studying-agent`).
 
 ## Install without the menu
 
@@ -67,30 +58,28 @@ Arguments are optional; phone and watch folder are prompted if missing, install 
 
 Why self-iMessage is silent: the agent sends through Messages.app on the Mac. If the recipient is your own Apple ID or number, the message comes from yourself, so Apple does not raise a notification on your other devices (it arrives, but without a banner or sound). That is why it only works when a friend's Mac sends to your phone. For studying alone, pick another backend.
 
-Backends are chosen with the `NOTIFY` variable (comma separated, default `imessage`, so existing installs behave exactly as before). Every line of the answer is delivered as its own notification, hard-split at 200 characters, on every selected backend. A backend that fails is logged and skipped, the others still deliver (ntfy, Telegram and Pushover retry once).
+Backends are chosen with the `NOTIFY` variable (comma separated, default `imessage`, so existing installs behave exactly as before). Every line of the answer is delivered as its own notification, hard-split at 200 characters, on every selected backend. A backend that fails is logged and skipped, the others still deliver (ntfy retries once).
 
 | Backend | Phone push | Cost | Setup | What leaves the Mac | Notes |
 |---|---|---|---|---|---|
 | `macos` | no (banner on this Mac only) | free | none, allow Script Editor in System Settings > Notifications | nothing | works offline; you must be at the Mac; long text is truncated in the banner |
 | `ntfy` | yes (iOS/Android app) | free | install app, subscribe to the topic | answers go to the ntfy server (public ntfy.sh: topic is the only secret, unencrypted) | no account; public server limits: request burst then roughly 1 per 10 s per IP, plus a daily cap, so very long answers can hit HTTP 429 (logged) |
-| `telegram` | yes | free | create bot with @BotFather, get chat id | answers go to Telegram | 4096 chars per message, about 1 message/s per chat |
-| `pushover` | yes | one-time 4.99 USD per platform after 30-day trial | account + app token | answers go to Pushover | 10,000 messages/month per app, 1024 chars per message |
 | `imessage` | only when sent from another Mac/account | free | Messages signed in | Apple | silent when sending to yourself |
 | email to self | yes (Mail push) | free | needs SMTP credentials | answers go via your mail provider | not implemented here: slow, and tokens or app passwords are needed |
 | 2nd Apple ID / number | yes | a SIM or Apple ID | sign the Mac into iMessage with ID A and send to ID B | Apple | works with plain `imessage`, no code change: install with the other ID's number or email as the phone |
 
-Recommendation for studying alone: `NOTIFY=ntfy,macos`. ntfy gives a real push on the phone with no account, no cost and no second person, the macOS banner gives an instant local alert, and neither depends on Messages. Telegram is the next best (more setup, but private to your account). Use a self-hosted ntfy server or Telegram if the answers must not pass through a public server.
+Recommendation for studying alone: `NOTIFY=ntfy,macos`. ntfy gives a real push on the phone with no account, no cost and no second person, the macOS banner gives an instant local alert, and neither depends on Messages.  Use a self-hosted ntfy server if the answers must not pass through a public server.
 
 Install examples (the positional arguments are unchanged; the phone can be `""` when `imessage` is not selected):
 
 ```bash
 NOTIFY=ntfy,macos ./install.sh "" "/full/path/to/folder" "/full/path/to/install/dir" guides/Econometrics_Agent_Guide.md
 NOTIFY=imessage,ntfy ./install.sh "+420XXXXXXXXX" "/full/path/to/folder"
-NOTIFY=telegram TELEGRAM_BOT_TOKEN=123:abc TELEGRAM_CHAT_ID=987654 ./install.sh "" "/full/path/to/folder"
+NOTIFY=none ./install.sh "" "/full/path/to/folder"      # clipboard only
 NOTIFY=ntfy NTFY_SERVER=https://ntfy.example.org NTFY_TOPIC=my-topic ./install.sh "" "/full/path/to/folder"
 ```
 
-Settings: `NOTIFY`, `NTFY_TOPIC` (generated as `studying-<12 hex>` from `openssl rand` when ntfy is selected and it is unset; printed at the end of the install), `NTFY_SERVER` (default `https://ntfy.sh`), `NTFY_PRIORITY`, `NTFY_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `PUSHOVER_TOKEN`, `PUSHOVER_USER`, `MACOS_SOUND` (e.g. `Glass`), `SEND_DELAY` (iMessage, default 5 s), `NOTIFY_DELAY` (all other backends, default 1 s). They are stored in `<install dir>/config.env` (permissions 600, may contain tokens) and `update.sh` keeps them; to change them, run `NOTIFY=... ./update.sh <install dir>` (values given on the command line win over the stored ones).
+Settings: `NOTIFY`, `NTFY_TOPIC` (generated as `studying-<12 hex>` from `openssl rand` when ntfy is selected and it is unset; printed at the end of the install), `NTFY_SERVER` (default `https://ntfy.sh`), `NTFY_PRIORITY`, `NTFY_TOKEN`, `MACOS_SOUND` (e.g. `Glass`), `SEND_DELAY` (iMessage, default 5 s), `NOTIFY_DELAY` (all other backends, default 1 s). They are stored in `<install dir>/config.env` (permissions 600, may contain tokens) and `update.sh` keeps them; to change them, run `NOTIFY=... ./update.sh <install dir>` (values given on the command line win over the stored ones).
 
 After installing with ntfy: install the ntfy app on your phone (App Store / Google Play), tap `+`, subscribe to the printed topic (for a self-hosted server use "Use another server"), and allow notifications. The install then sends a test notification through every enabled backend.
 
@@ -99,17 +88,31 @@ Test any backend at any time (uses the stored config, environment variables over
 ```bash
 bash <install dir>/notify.sh "test"                     # all configured backends
 NOTIFY=macos bash <install dir>/notify.sh "test"        # banner only
-NOTIFY=ntfy bash <install dir>/notify.sh "test"         # ntfy only (also telegram, pushover, imessage)
+NOTIFY=ntfy bash <install dir>/notify.sh "test"         # ntfy only (also imessage)
 ```
 
-Privacy: on the public ntfy.sh server anyone who knows the topic can read the answers and publish to it, so keep the generated topic secret and do not paste it anywhere. The text of every answer line is sent to the server. A self-hosted ntfy server keeps the text on your own machine (the ntfy.sh upstream is then only used to wake the iOS app). Nothing is sent to ntfy, Telegram or Pushover unless that backend is in `NOTIFY`. Tokens live only in `config.env` and are not printed in the log.
+Privacy: on the public ntfy.sh server anyone who knows the topic can read the answers and publish to it, so keep the generated topic secret and do not paste it anywhere. The text of every answer line is sent to the server. A self-hosted ntfy server keeps the text on your own machine (the ntfy.sh upstream is then only used to wake the iOS app). Nothing is sent to ntfy unless it is in `NOTIFY`. Tokens live only in `config.env` and are not printed in the log.
 
-## One-time permissions
+## Permissions
 
-1. `imessage` only: approve the Automation prompt (allow control of Messages) when the test message is sent. `macos` only: allow notifications for Script Editor (System Settings > Notifications) after the first test banner.
-2. System Settings → Privacy & Security → Full Disk Access → `+` → Cmd+Shift+G → `/bin/bash` → enable.
-3. iCloud Drive folders: right-click the folder in Finder → Keep Downloaded.
-4. Downloads is privacy-protected as well; the Full Disk Access grant above covers it. If it is not writable the agent logs a warning and moves processed files to `.processed/` in the watched folder instead (created only then). If even that fails, the file name is recorded in `<install dir>/handled.list` and the file is never answered twice; the entry is dropped once the file is gone.
+Everything is asked for on the last page of the setup, by the same background job that will do the work. **Check permissions** in the control panel (or `./setup.sh --check`) repeats it at any time.
+
+| macOS asks | Why | Where to change it later (System Settings > Privacy & Security) |
+|---|---|---|
+| Study Agent Helper: files in Desktop, Documents, Downloads or iCloud Drive | read new files, move finished ones to Downloads | Files and Folders |
+| Study Agent Helper: control Messages | iMessage delivery | Automation |
+| Terminal: Contacts | only if you pick the number from your contacts | Contacts, Automation |
+| Notifications | macOS banner; allow them for Script Editor | Notifications (in the main list) |
+
+**Why there is a helper app.** macOS gives file permissions to the program that a background job starts. For a shell script that program is `/bin/bash`; macOS never asks about it, access just fails, and the only cure is Full Disk Access for every bash script on the Mac. So the installer builds `Study Agent Helper.app` in the install folder with Apple's own tools (`osacompile`, `codesign`); it only starts `process.sh`, has no Dock icon, and gets the normal questions. It is built once, because a rebuilt app would lose its permissions.
+
+**If macOS keeps blocking the folder:** choose Use Full Disk Access on the check page. It opens the right page and shows the helper in Finder, ready to drag into the list. Starting `/bin/bash` directly is the last resort and needs Full Disk Access for bash.
+
+macOS also shows "Background Items Added" once after the installation; that is the agent.
+
+**Nothing fails silently afterwards.** If access to the folder is lost, or an answer cannot be delivered, you get one banner and the control panel shows the problem until it is solved. A file that could not be answered is announced and moved to `.failed`. If Downloads is not writable, finished files go to `.processed/` in the watched folder.
+
+For iCloud Drive folders: right-click the folder in Finder and choose Keep Downloaded.
 
 ## Verify
 
@@ -146,6 +149,8 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 
 Guides live in `guides/` and are named `<Subject>_Agent_Guide.md` (no course codes); the setup menu lists all of them. Available: `Econometrics` (Gretl GUI steps), `TaxesSocialSecurity` (Czech taxes and social security, 2026), `BusinessValuation`, `FinancialMarketRegulation` (large, needs a 1M-context model such as the default). Naming rules and how to add one: [guides/README.md](guides/README.md).
 
+**Your own guide** does not have to be in the repository: choose **Choose my own file** in the setup. The file is copied to `<install dir>/my-guides/`, stays on your Mac, is never replaced by an update, and is kept when you uninstall. After editing the original, choose it again.
+
 Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 
 ## Automatic updates (on by default, can be switched off)
@@ -162,7 +167,7 @@ New installs have it on; the setup asks explicitly (Off keeps full manual contro
 
 ## Clipboard
 
-Each answer is also copied to the clipboard (`pbcopy`), so you can paste it directly. It is copied before the messages are sent. With several files in one run the clipboard holds the last answer. Turn it off with `CLIPBOARD=0` in `<install dir>/config.env` (or `NOTIFY` stays as is; the clipboard is independent of the delivery method). The answer text is private: anything else you copy replaces it, and clipboard managers may keep a history.
+Each answer is also copied to the clipboard (`pbcopy`), so you can paste it directly. It is copied before the messages are sent. With several files in one run the clipboard holds the last answer. Turn it on or off on the first page of the setup (Copy to clipboard). The answer text is private: anything else you copy replaces it, and clipboard managers may keep a history.
 
 ## Control panel
 
@@ -176,7 +181,8 @@ The panel opens by itself when the installation finishes. Open it again at any t
 |---|---|
 | Turn OFF / Turn ON | stops or starts the agent; off also survives a reboot |
 | Change settings | goes back to the setup with your current choices filled in; press Enter to keep each one, Back on the first page returns to the panel. Nothing changes until you choose Install now, which also turns the agent on |
-| Update now | git clone: fetches, lists the changed files and asks before installing. Downloaded folder: gets the latest release, checks its SHA-256 and puts it in `~/Downloads/Study Agent <version>`. Settings are kept, and an agent that is off stays off |
+| Update now | git clone: fetches, lists the changed files and asks before installing. Downloaded folder: gets the latest release, checks its SHA-256 and replaces the copy in `<install dir>/app`. Settings are kept, and an agent that is off stays off |
+| Check permissions | repeats the permissions and test page |
 | Quit | closes the panel; the agent stays as it is |
 
 If the agent updated itself and this folder still has older code, Change settings asks you to choose Update now first, so that you do not go back to the old version by accident. The installer's output is in `<install dir>/install.log`.
@@ -195,10 +201,14 @@ If the agent updated itself and this folder still has older code, Change setting
 - `gui.sh` and `Study Agent.app`: the graphical interface (native dialogs); the app only starts `gui.sh`
 - `autoupdate.sh`: opt-in automatic update from GitHub releases (copied to the install folder)
 - `release.sh`: maintainers: tags a release and attaches `Study-Agent.zip`
-- `setup.sh`: interactive menu (delivery, Finder folder picker, guide) that calls install.sh
+- `bootstrap.sh`: the one-line command: downloads the agent to `<install dir>/app` and opens the setup
+- `setup.sh`: the setup, the permissions page and the control panel in the terminal
+- `lib.sh`: functions shared by the setup, the app and the installer (versions, Claude sign-in, Finder and Contacts pickers)
+- `pick_contact.js`: the list of contacts
+- `check.sh`: checks every permission from inside the background job
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
 - `process.sh`: evaluates new files and sends answers
-- `notify.sh`: pluggable notifier (imessage, macos, ntfy, telegram, pushover), also runnable on its own to test
+- `notify.sh`: pluggable notifier (imessage, macos, ntfy), also runnable on its own to test
 - `send_imessage.applescript`: sends one iMessage
 - `notify_macos.applescript`: shows one macOS banner (text and title via argv)
 - `control.sh`: turns the agent on or off (`on`, `off`, `status`) without uninstalling; copied to `<install dir>/`

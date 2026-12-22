@@ -4,15 +4,14 @@
 # Test hooks: OSASCRIPT (dialog program), INSTALL_CMD, CONTROL_CMD, OPEN_CMD, APP (install folder).
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="${APP:-$HOME/.studying-agent}"
-OSA="${OSASCRIPT:-osascript}"
+# shellcheck disable=SC1091
+. "$HERE/lib.sh"
 INSTALL_CMD="${INSTALL_CMD:-$HERE/install.sh}"
 CONTROL_CMD="${CONTROL_CMD:-$HERE/control.sh}"
-OPEN_CMD="${OPEN_CMD:-open}"
-REPO="fymmmb76w2-alt/QUIZ.ME"
 BACK="__BACK__"
 umask 077
 
-safe() { printf '%s' "$1" | LC_ALL=C tr -d '\000-\010\013-\037\177'; }   # keep newlines and tabs, drop other control characters
+safe_text() { printf '%s' "$1" | LC_ALL=C tr -d '\000-\010\013-\037\177'; }   # keep newlines and tabs, drop other control characters
 
 # ---------- dialog primitives (AppleScript text is fixed; every value goes in through argv) ----------
 osa() { # osa "<script>" args...
@@ -72,66 +71,55 @@ set AppleScript'"'"'s text item delimiters to linefeed
 return r as text
 end run' "$@"
 }
-ui_folder() { # ui_folder "start" -> prints the chosen folder, empty if cancelled
-  osa 'on run argv
-try
-return POSIX path of (choose folder with prompt "Select the folder the agent should watch" default location (POSIX file (item 1 of argv)))
-on error
-return ""
-end try
-end run' "$1" | sed 's#/$##'
-}
-
-renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of a guide (guides/RENAMES maps old names to new ones)
-  local d="$1" b="$2" o n
-  if [ -f "$d/$b" ]; then printf '%s' "$b"; return; fi
-  while read -r o n; do case "$o" in ""|"#"*) continue;; esac; if [ "$o" = "$b" ] && [ -f "$d/$n" ]; then printf '%s' "$n"; return; fi; done < "$d/RENAMES" 2>/dev/null
-  printf '%s' "$b"
-}
-
 # ---------- settings ----------
 load_settings() {
-  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_TG_TOKEN=""; CUR_TG_CHAT=""; CUR_PO_TOKEN=""; CUR_PO_USER=""; CUR_AU=1
+  CUR_NOTIFY="macos"; CUR_PHONE=""; CUR_WATCH=""; CUR_GUIDE_SRC=""; CUR_TOPIC=""; CUR_CLIP=1; CUR_AU=1
   if [ -f "$APP/config.env" ]; then
     # shellcheck disable=SC1090
-    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${TELEGRAM_BOT_TOKEN:-}" "${TELEGRAM_CHAT_ID:-}" "${PUSHOVER_TOKEN:-}" "${PUSHOVER_USER:-}" "${AUTO_UPDATE:-1}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
+    ( . "$APP/config.env"; printf '%s\n' "${NOTIFY:-macos}" "${PHONE:-}" "${WATCH_DIR:-}" "${GUIDE_SRC:-}" "${NTFY_TOPIC:-}" "${CLIPBOARD:-1}" "${AUTO_UPDATE:-1}" ) > "${TMPDIR:-/tmp}/sa_cfg.$$"
     { IFS= read -r CUR_NOTIFY; IFS= read -r CUR_PHONE; IFS= read -r CUR_WATCH; IFS= read -r CUR_GUIDE_SRC; IFS= read -r CUR_TOPIC
-      IFS= read -r CUR_TG_TOKEN; IFS= read -r CUR_TG_CHAT; IFS= read -r CUR_PO_TOKEN; IFS= read -r CUR_PO_USER; IFS= read -r CUR_AU; } < "${TMPDIR:-/tmp}/sa_cfg.$$"
+      IFS= read -r CUR_CLIP; IFS= read -r CUR_AU; } < "${TMPDIR:-/tmp}/sa_cfg.$$"
     rm -f "${TMPDIR:-/tmp}/sa_cfg.$$"
   fi
 }
 
 # ---------- the setup wizard: Back works on every page ----------
-KEYS=(macos ntfy imessage telegram pushover)
-LABELS=("macOS banner (this computer)" "ntfy (phone push)" "iMessage" "Telegram bot" "Pushover")
+KEYS=(macos ntfy imessage clip)
+LABELS=("macOS banner (this computer)" "ntfy (phone push)" "iMessage" "Copy to clipboard")
 
 wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
+  need_claude || return 1
   load_settings
   local step=1 i sel fidx=0 r cur var BACKFLAG=0
   NOTIFY="$CUR_NOTIFY"; WATCH_DIR="$CUR_WATCH"; AUTO="$CUR_AU"; GUIDE=""; PHONE="$CUR_PHONE"; TOPIC="$CUR_TOPIC"
-  TG_TOKEN="$CUR_TG_TOKEN"; TG_CHAT="$CUR_TG_CHAT"; PO_TOKEN="$CUR_PO_TOKEN"; PO_USER="$CUR_PO_USER"
+  CLIP="$CUR_CLIP"; SEL="$NOTIFY"; [ "$CLIP" = 1 ] && SEL="$SEL,clip"
   local defaults items choice
   while :; do
     case "$step" in
       1) # delivery
-        defaults=""; for ((i = 0; i < 5; i++)); do case ",$NOTIFY," in *",${KEYS[$i]},"*) defaults="${defaults:+$defaults$'\n'}${LABELS[$i]}";; esac; done
+        defaults=""; for ((i = 0; i < 4; i++)); do case ",$SEL," in *",${KEYS[$i]},"*) defaults="${defaults:+$defaults$'\n'}${LABELS[$i]}";; esac; done
         sel="$(ui_list "Step 1 of 5: How should answers be delivered?
 (select one or more)" 1 "Back" "Next" "$defaults" "${LABELS[@]}")"
         [ "$sel" = "$BACK" ] && return 1
-        NOTIFY=""; for ((i = 0; i < 5; i++)); do case "$sel" in *"${LABELS[$i]}"*) NOTIFY="${NOTIFY:+$NOTIFY,}${KEYS[$i]}";; esac; done
-        [ -n "$NOTIFY" ] && step=2;;
+        r="$sel"; SEL=""; NOTIFY=""; CLIP=0
+        for ((i = 0; i < 4; i++)); do
+          case "$r" in *"${LABELS[$i]}"*) SEL="${SEL:+$SEL,}${KEYS[$i]}"; if [ "$i" = 3 ]; then CLIP=1; else NOTIFY="${NOTIFY:+$NOTIFY,}${KEYS[$i]}"; fi;; esac
+        done
+        [ -n "$NOTIFY" ] || NOTIFY=none
+        [ -n "$SEL" ] && step=2;;
       2) # folder
         items=(); [ -n "$WATCH_DIR" ] && items+=("Keep current: $(safe "$WATCH_DIR")")
-        items+=("Choose in Finder..." "Type the path...")
+        items+=("Choose in Finder..." "New folder: Study Agent in my home" "Type the path...")
         choice="$(ui_list "Step 2 of 5: Which folder should the agent watch?" 0 "Back" "Next" "${items[0]}" "${items[@]}")"
         if [ "$choice" = "$BACK" ]; then step=1; continue; fi
         case "$choice" in
           "Keep current:"*) ;;
-          "Choose in Finder...") r="$(ui_folder "${WATCH_DIR:-$HOME}")"; [ -n "$r" ] && WATCH_DIR="$r" || continue;;
+          "Choose in Finder...") r="$(pick_folder "${WATCH_DIR:-}")"; [ -n "$r" ] && WATCH_DIR="$r" || continue;;
+          "New folder: "*) WATCH_DIR="$HOME/Study Agent"; mkdir -p "$WATCH_DIR" || { ui_msg "The folder could not be created."; continue; };;
           *) r="$(ui_text "Full path of the folder to watch:" "$WATCH_DIR" 0 "Back" "Next")"
              [ "$r" = "$BACK" ] && continue
              r="${r%/}"; case "$r" in "~"*) r="$HOME${r#\~}";; esac
-             [ -n "$r" ] || continue; WATCH_DIR="$r";;
+             [ -d "$r" ] || { ui_msg "This is not an existing folder: $(safe "$r")"; continue; }; WATCH_DIR="$r";;
         esac
         step=3;;
       3) # guide
@@ -141,19 +129,29 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
           case "$(basename "$g")" in README.md) continue;; esac
           items+=("$(basename "$g" .md | sed 's/_Agent_Guide//; s/_/ /g')"); gp+=("$g")
         done
+        for g in "$APP"/my-guides/*.md; do [ -f "$g" ] && { items+=("My file: $(basename "$g" .md)"); gp+=("$g"); }; done
+        items+=("Choose my own file..."); gp+=("own")
         items+=("No guide"); gp+=("")
         defaults="${items[$((${#items[@]} - 1))]}"
-        for ((i = 0; i < ${#gp[@]}; i++)); do [ -n "$CUR_GUIDE_SRC" ] && [ "$(basename "${gp[$i]:-x}")" = "$(renamed_guide "$HERE/guides" "$(basename "$CUR_GUIDE_SRC")")" ] && defaults="${items[$i]}"; done
+        for ((i = 0; i < ${#gp[@]}; i++)); do
+          [ -n "$CUR_GUIDE_SRC" ] || break
+          if [ "${gp[$i]}" = "$CUR_GUIDE_SRC" ]; then defaults="${items[$i]}"; break; fi
+          if [ "$(basename "${gp[$i]:-x}")" = "$(renamed_guide "$HERE/guides" "$(basename "$CUR_GUIDE_SRC")")" ]; then defaults="${items[$i]}"; fi
+        done
         choice="$(ui_list "Step 3 of 5: Which tutor guide should the agent load?" 0 "Back" "Next" "$defaults" "${items[@]}")"
         if [ "$choice" = "$BACK" ]; then step=2; continue; fi
         GUIDE=""; for ((i = 0; i < ${#items[@]}; i++)); do [ "${items[$i]}" = "$choice" ] && GUIDE="${gp[$i]}"; done
+        if [ "$GUIDE" = own ]; then
+          r="$(pick_guide_file)"; [ -n "$r" ] || continue
+          if ! r="$(add_own_guide "$r" "$APP")"; then ui_msg "$r"; continue; fi
+          GUIDE="$r"; choice="$(basename "$r" .md)"
+        fi
+        CUR_GUIDE_SRC="$GUIDE"
         GUIDE_NAME="$choice"; fidx=0; step=4;;
       4) # details for the chosen methods
         local -a FV=() FL=() FH=() FR=()   # variable, label, hidden, required
-        case ",$NOTIFY," in *",imessage,"*) FV+=(PHONE); FL+=("iMessage recipient (phone number with country code):"); FH+=(0); FR+=(1);; esac
+        case ",$NOTIFY," in *",imessage,"*) FV+=(PHONE); FL+=("iMessage recipient (phone number with country code, for example +420123456789):"); FH+=(c); FR+=(1);; esac
         case ",$NOTIFY," in *",ntfy,"*) FV+=(TOPIC); FL+=("ntfy topic (empty = generate a random private one):"); FH+=(1); FR+=(0);; esac
-        case ",$NOTIFY," in *",telegram,"*) FV+=(TG_TOKEN TG_CHAT); FL+=("Telegram bot token:" "Telegram chat id:"); FH+=(1 0); FR+=(1 1);; esac
-        case ",$NOTIFY," in *",pushover,"*) FV+=(PO_TOKEN PO_USER); FL+=("Pushover application token:" "Pushover user key:"); FH+=(1 1); FR+=(1 1);; esac
         FV+=(AUTO); FL+=("Install new releases automatically? (checked once a day, from this repository's GitHub releases)"); FH+=(b); FR+=(0)
         if [ "$fidx" -ge "${#FV[@]}" ]; then
           if [ "$BACKFLAG" = 1 ]; then BACKFLAG=0; fidx=$((${#FV[@]} - 1)); else fidx=0; step=5; continue; fi
@@ -163,6 +161,19 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
           r="$(ui_buttons "Step 4 of 5: ${FL[$fidx]}" "Back" "No" "Yes")"
           case "$r" in Yes) AUTO=1; r="";; No) AUTO=0; r="";; *) r="$BACK";; esac
           if [ "$r" != "$BACK" ]; then fidx=$((fidx + 1)); continue; fi
+        elif [ "${FH[$fidx]}" = c ]; then
+          r="$(ui_buttons "Step 4 of 5: Who gets the answers by iMessage?${cur:+
+
+Now: $cur}" "Back" "Type the number" "Choose from Contacts")"
+          case "$r" in
+            "Choose from Contacts") if ! r="$(pick_contact)"; then ui_msg "There is no access to Contacts. Allow it under Automation and Contacts in System Settings, or type the number."; open_privacy Privacy_Automation; continue; fi
+              [ -n "$r" ] || continue
+              valid_phone "$r" || r="$(ui_text "This number has no country code. Add it:" "$r" 0 "Back" "Next")"
+              [ "$r" = "$BACK" ] && continue;;
+            "Type the number") r="$(ui_text "${FL[$fidx]}" "$cur" 0 "Back" "Next")"; [ "$r" = "$BACK" ] && continue;;
+            *) r="$BACK";;
+          esac
+          if [ "$r" != "$BACK" ]; then r="$(clean_phone "$r")"; valid_phone "$r" || { ui_msg "Enter the number with + and the country code."; continue; }; fi
         else
           r="$(ui_text "Step 4 of 5: ${FL[$fidx]}" "$cur" "${FH[$fidx]}" "Back" "Next")"
         fi
@@ -173,7 +184,7 @@ wizard() { # returns 0 after an install attempt, 1 if left through Back/Cancel
       5) # summary
         r="$(ui_buttons "Step 5 of 5: Summary
 
-Delivery: $NOTIFY
+Delivery: ${SEL//clip/clipboard}
 Automatic updates: $([ "$AUTO" = 1 ] && echo on || echo off)
 Folder: $(safe "$WATCH_DIR")
 Guide: ${GUIDE_NAME:-No guide}
@@ -188,22 +199,65 @@ ${PHONE:+iMessage to: $PHONE
   done
 }
 
+need_claude() { # Claude Code installed and signed in; otherwise a Terminal window does both
+  while ! claude_ready; do
+    [ "$(ui_buttons "The agent answers with Claude Code, which is not installed or not signed in on this Mac.
+
+A Terminal window installs it and opens the sign-in in your browser. Come back here afterwards." "Cancel" "I am signed in" "Open Terminal")" = "Open Terminal" ] && { open_claude_window; ui_msg "Press OK when the Terminal window says that Claude is ready."; continue; }
+    claude_ready && return 0
+    [ "$(ui_buttons "Claude is still not signed in." "Quit" "Quit" "Try again")" = "Try again" ] || return 1
+  done
+}
 do_install() {
   local out rc
-  out="$(AUTO_UPDATE="$AUTO" NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
+  case ",$NOTIFY," in *,imessage,*) ;; *) PHONE="";; esac
+  out="$(AUTO_UPDATE="$AUTO" NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" CLIPBOARD="$CLIP" CHECK=full CHECK_SHOW=0 \
     "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" </dev/null 2>&1)"; rc=$?
-  out="$(safe "$out" | tail -n 14 | cut -c1-200)"
-  if [ "$rc" = 0 ]; then ui_msg "Installed and running.
+  if [ "$rc" != 0 ]; then ui_msg "Install failed (exit $rc):
 
-$out"; else ui_msg "Install failed (exit $rc):
+$(safe_text "$out" | tail -n 14 | cut -c1-200)"; return; fi
+  show_check
+}
+show_check() { # waits for the background check, then says what works and what to do about the rest
+  local i bad names k v pane b
+  ui_msg "macOS now asks for the permissions the agent needs. Choose Allow in every window, including the ones that appear after this one."
+  while :; do
+    for ((i = 0; i < ${CHECK_WAIT:-150}; i++)); do [ "$(check_value done)" = 1 ] && break; sleep 1; done
+    load_settings; bad=""; names=""; pane=""
+    for k in folder downloads claude clipboard macos ntfy imessage; do
+      v="$(check_value "$k")"; [ -n "$v" ] || continue
+      if [ "$v" = ok ]; then names="$names
+works: $k"; else names="$names
+NOT WORKING: $k ($v)"; bad="$bad $k"; fi
+    done
+    [ "$(check_value done)" = 1 ] || { names="$names
+The check did not finish. Is a macOS question still open?"; bad="$bad unfinished"; }
+    if [ -z "$bad" ]; then
+      case ",$CUR_NOTIFY," in *,ntfy,*) names="$names
 
-$out"; fi
+ntfy: subscribe in the phone app to $(safe "$CUR_TOPIC")";; esac
+      ui_msg "Installed and running.
+$names
+
+A test message was sent. If it did not arrive, allow notifications for Script Editor in System Settings and check the phone number or the ntfy topic."; return
+    fi
+    case " $bad " in
+      *" folder "*|*" downloads "*) if uses_helper; then pane=Privacy_FilesAndFolders; else pane=Privacy_AllFiles; fi;;
+      *" imessage "*) pane=Privacy_Automation;; *" macos "*) pane=notifications;; *) pane=Privacy_FilesAndFolders;;
+    esac
+    b="$(ui_buttons "Installed, but something does not work yet.
+$names
+
+In System Settings turn on Study Agent Helper$(uses_helper || echo ' (here: /bin/bash, in Full Disk Access)') for what is missing, then check again. Details: agent.log in the agent folder." "Later" "Open System Settings" "Check again")"
+    case "$b" in
+      "Check again") ask_again; "$CONTROL_CMD" check "$APP" >/dev/null 2>&1;;
+      "Open System Settings") open_privacy "$pane"; ui_msg "Press OK when you have changed it."; "$CONTROL_CMD" check "$APP" >/dev/null 2>&1;;
+      *) return;;
+    esac
+  done
 }
 
 # ---------- update, uninstall ----------
-is_clone() { # this folder belongs to a git clone of the project (.git is one level up); a downloaded release does not
-  { [ -e "$HERE/.git" ] || [ -e "$HERE/../.git" ]; } && git -C "$HERE" ls-files --error-unmatch update.sh >/dev/null 2>&1
-}
 update_agent() {
   if is_clone; then
     git -C "$HERE" fetch --quiet 2>/dev/null || { ui_msg "Could not reach GitHub (git fetch failed)."; return; }
@@ -211,8 +265,8 @@ update_agent() {
     if [ -z "$ch" ]; then ui_msg "Already up to date."; return; fi
     [ "$(ui_buttons "These changes would be applied:
 
-$(safe "$ch")" "Cancel" "Cancel" "Update")" = Update ] || return
-    local out; out="$(UPDATE_YES=1 "$HERE/update.sh" "$APP" </dev/null 2>&1)"; out="$(safe "$out" | tail -n 8 | cut -c1-200)"
+$(safe_text "$ch")" "Cancel" "Cancel" "Update")" = Update ] || return
+    local out; out="$(UPDATE_YES=1 "$HERE/update.sh" "$APP" </dev/null 2>&1)"; out="$(safe_text "$out" | tail -n 8 | cut -c1-200)"
     ui_msg "Update finished. Close and reopen this app to use the new version.
 
 $out"; UPDATED=1
@@ -225,7 +279,7 @@ $out"; UPDATED=1
     dst="$HOME/Downloads/Study Agent (new)"; while [ -e "$dst" ]; do n=$((n + 1)); dst="$HOME/Downloads/Study Agent (new $n)"; done
     mv "$tmp/x/Study Agent" "$dst" && rm -rf "$tmp"
     xattr -dr com.apple.quarantine "$dst" 2>/dev/null
-    out="$("$dst/update.sh" "$APP" </dev/null 2>&1)"; out="$(safe "$out" | tail -n 8 | cut -c1-200)"
+    out="$("$dst/update.sh" "$APP" </dev/null 2>&1)"; out="$(safe_text "$out" | tail -n 8 | cut -c1-200)"
     ui_msg "Updated. The new version is in:
 $dst
 
@@ -242,16 +296,16 @@ uninstall_agent() {
 
 # ---------- main menu (stays open; this is where you come back to change anything) ----------
 main() {
-  local choice st on items label
+  local choice st on items label m p
   while :; do
     if [ -f "$APP/config.env" ]; then
       st="$("$CONTROL_CMD" status "$APP" 2>&1)" && on=1 || on=0
       load_settings; AUL=OFF; [ "$CUR_AU" = 1 ] && AUL=ON
-      if [ "$on" = 1 ]; then items=("Turn OFF" "Change settings..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: ON (watching for new files)"
-      else items=("Turn ON" "Change settings..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: OFF (not watching)"; fi
+      if [ "$on" = 1 ]; then items=("Turn OFF" "Change settings..." "Check permissions..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: ON (watching for new files)"
+      else items=("Turn ON" "Change settings..." "Check permissions..." "Update..." "Automatic updates: $AUL" "Show agent folder (logs)" "Uninstall..." "Quit"); label="Status: OFF (not watching)"; fi
       choice="$(ui_list "$label
 Folder: $(safe "$CUR_WATCH")
-Delivery: $CUR_NOTIFY" 0 "Quit" "Select" "${items[0]}" "${items[@]}")"
+Delivery: $CUR_NOTIFY$(for p in "$APP"/problem.*; do [ -f "$p" ] && printf '\nProblem: %s' "$(safe "$(cat "$p")")"; done)" 0 "Quit" "Select" "${items[0]}" "${items[@]}")"
     else
       choice="$(ui_list "Study Agent is not set up yet." 0 "Quit" "Select" "Set up the agent..." "Set up the agent..." "Quit")"
     fi
@@ -259,6 +313,7 @@ Delivery: $CUR_NOTIFY" 0 "Quit" "Select" "${items[0]}" "${items[@]}")"
       "Turn OFF") ui_msg "$("$CONTROL_CMD" off "$APP" 2>&1 | tail -n 3)";;
       "Turn ON") ui_msg "$("$CONTROL_CMD" on "$APP" 2>&1 | tail -n 3)";;
       "Change settings..."|"Set up the agent...") wizard;;
+      "Check permissions...") if m="$("$CONTROL_CMD" check "$APP" 2>&1)"; then show_check; else ui_msg "$m"; fi;;
       "Update...") UPDATED=0; update_agent; [ "$UPDATED" = 1 ] && return 0;;
       "Automatic updates:"*) if [ "$CUR_AU" = 1 ]; then ui_msg "$("$CONTROL_CMD" autoupdate "$APP" off 2>&1 | tail -n 2)"; else ui_msg "$("$CONTROL_CMD" autoupdate "$APP" on 2>&1 | tail -n 2)"; fi;;
       "Show agent folder (logs)") "$OPEN_CMD" "$APP" 2>/dev/null;;

@@ -2,7 +2,7 @@
 
 ## What the agent is
 
-A launchd job on your Mac. It runs under your user account, reads new files from one watched folder, sends each file to the `claude` command line tool, and delivers the answer by notification (iMessage, macOS banner, ntfy, Telegram, Pushover). It has no network listener.
+A launchd job on your Mac. It runs under your user account, reads new files from one watched folder, sends each file to the `claude` command line tool, and delivers the answer by notification (iMessage, macOS banner, ntfy) and the clipboard. It has no network listener.
 
 ## Threat model
 
@@ -55,7 +55,14 @@ Installer and files:
 
 ## First install (`bootstrap.sh`)
 
-The one-line command downloads `bootstrap.sh` from this repository over HTTPS and runs it as you, without sudo. It runs code from three sources: Apple (`xcode-select --install`), Anthropic (`https://claude.ai/install.sh`) and this repository. There is no signature check beyond TLS, so macOS's warning about pasted commands is justified: read the script first. The sign-in is done by `claude auth login` in the browser; the script never sees a password or token.
+The one-line command downloads `bootstrap.sh` from this repository over HTTPS and runs it as you, without sudo. It installs the latest release after comparing its SHA-256 with the published one (until release 0.5.0 exists: the current code of the branch, protected by TLS only). If Claude Code is missing, Anthropic's installer (`https://claude.ai/install.sh`) runs in a second window. The sign-in is done by `claude auth login` in the browser; the scripts never see a password or token. macOS's warning about pasted commands is justified: read the script first.
+
+## Permissions and the helper app
+
+- launchd starts `Study Agent Helper.app`, an AppleScript applet built on your Mac, so that macOS asks for single folders instead of requiring Full Disk Access for `/bin/bash`. The helper runs `process.sh` from the install folder: whoever can change that file as you can use the helper's permissions. The folder is readable and writable only by you.
+- It is signed ad hoc (no developer identity). "Let macOS ask again" resets only the helper's own decisions (`tccutil` with its bundle identifier).
+- Contacts are read only when you choose "Choose from Contacts"; names and numbers go to the list on your screen, and only the chosen number is stored (in `config.env`).
+- Your own guide is copied to `my-guides/` in the install folder. Its text is sent to Claude with every question, like any guide, and nowhere else.
 
 ## Update now (terminal panel)
 
@@ -67,9 +74,9 @@ On by default (switch off in the setup, in the app menu or with `control.sh auto
 
 ## Residual risks
 
-1. **Full Disk Access for `/bin/bash`.** Reading iCloud Drive from launchd may require granting Full Disk Access to `/bin/bash`, which then applies to every bash script run by anything on the Mac. Mitigation: grant it only if the agent logs permission errors; remove it when uninstalling. Not tested on a real Mac.
+1. **Full Disk Access.** Not needed normally. If you choose it for the helper, the agent can read all your files; if you choose it for `/bin/bash`, so can every bash script on the Mac. Remove it when uninstalling.
 2. **Prompt injection still influences answers.** With `Read` only the model can read the staged copy of the file and nothing else, so an injected instruction can change the text of an answer but cannot reach other files or run commands. Answers are bounded by the caps above.
-3. **Tokens in process arguments.** Telegram, ntfy (Bearer) and Pushover tokens are passed to `curl` as arguments and are visible to other processes of the same user through `ps` while a request runs. Other users cannot read them on a normal macOS setup. Not fixed.
+3. **Tokens in process arguments.** An ntfy access token (Bearer) is passed to `curl` as an argument and is visible to other processes of the same user through `ps` while a request runs. Other users cannot read them on a normal macOS setup. Not fixed.
 4. **Guides are trusted system prompts.** A guide file with malicious instructions would steer every answer. Guides come from this repository; review changes before updating.
 5. **Supply chain.** `update.sh` runs code from the repository as your user after you confirm the diff. Pin the remote to your own fork if you do not trust the upstream.
 6. **`--setting-sources ""`.** If your Claude login relies on an `apiKeyHelper` defined in settings files, the agent will fail to authenticate. OAuth / Keychain login is unaffected (verified on the CLI).
@@ -77,7 +84,7 @@ On by default (switch off in the setup, in the app menu or with `control.sh auto
 8. **Public ntfy server.** Anyone who learns the topic can read your answers; the topic is random but is a bearer secret. Self-host or use a token for sensitive content.
 9. **Quarantine.** Processed files moved to `~/Downloads` lose no content but are not re-quarantined; open them as you would any file.
 10. **Test hooks.** `SEND_CMD`, `MACOS_CMD`, `CURL_CMD` execute whatever they contain; they are read from `config.env` / the environment, which are trusted.
-11. **Untested on macOS.** launchd behaviour, privacy prompts, the Finder picker, mouse reporting, iMessage and banner delivery, and BSD tool differences were not run on a Mac in this environment; all other checks ran on Linux with stubs and the real Claude CLI.
+11. **Untested on macOS.** The helper app, the Contacts list, launchd behaviour, privacy prompts, the Finder picker, mouse reporting, iMessage and banner delivery, and BSD tool differences were not run on a Mac in this environment; all other checks ran on Linux with stubs and the real Claude CLI.
 
 ## Reporting
 

@@ -11,6 +11,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - How-to: preparing a folder for a guide without duplicates.
 
 ### Fixed
+- A folder could stay in the watched folder without anything happening after "waiting until it is complete": the agent relied on a 60-second timer, which macOS can delay for minutes. It now waits by itself.
 - Speaker notes could be assigned to the wrong slide, and slide numbers were read as notes.
 - An automatic update from 0.5.1 or older left out the files that make guides if the agent was installed from a git clone. The agent now notices missing files and adds them.
 

@@ -23,7 +23,7 @@ macOS may warn about pasted commands in general. You can read [`bootstrap.sh`](s
 ```
 file dropped into the folder (also from an iPhone through iCloud Drive)
         │
-   launchd notices it (at the latest after 60 seconds)
+   launchd notices it, usually within seconds
         │
    Claude reads a private copy, together with your guide
         │

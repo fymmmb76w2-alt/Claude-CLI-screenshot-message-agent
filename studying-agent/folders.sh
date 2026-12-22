@@ -1,7 +1,7 @@
 # A folder dropped into the watched folder becomes one guide: <Name>_Agent_Guide.md in Downloads. Sourced by process.sh; works with bash 3.2.
 # The guide = title + base_rules.md (always the same text) + model answers + a knowledge base made from every file of the folder.
 # The material is worked through in parts, one Claude call each. Finished parts are kept in build/, so an interruption costs nothing twice,
-# and new question files are answered between two parts.
+# and new question files are answered between two parts and while a folder is still being copied.
 # config.env: FOLDER_GUIDES=0 turns this off (off by default if Downloads, Desktop, Documents or the home folder itself is watched); GUIDE_MAX_PARTS (80); GUIDE_MODEL (default: MODEL); GUIDE_TIMEOUT (900 s per part)
 BUILD="$APP_DIR/build"
 FOLDER_SEEN="$APP_DIR/folders.seen"    # signature and time of the last change of folders that are still being copied
@@ -220,7 +220,7 @@ To use it: control panel > Change settings > step 3, Guide"
 }
 
 process_folders() {
-  local d base sig now old since tmp
+  local d base waited=0 nap
   case "$WATCH_DIR" in # new folders appear here all the time: only if it was turned on explicitly
     "$HOME"|"$HOME/Downloads"|"$HOME/Desktop"|"$HOME/Documents") [ "${FOLDER_GUIDES:-0}" = 1 ] || return 0;;
     *) [ "${FOLDER_GUIDES:-1}" = 1 ] || return 0;;
@@ -231,6 +231,16 @@ process_folders() {
     printf '%s' "$WATCH_DIR" > "$FOLDER_READY"; return 0
   fi
   [ ! -d "$BUILD" ] || find "$BUILD" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null
+  # Wait here until the folders are complete. The 60-second timer of launchd is not reliable: macOS can delay it for minutes,
+  # and it does not notice changes inside a subfolder. Questions are answered in the meantime. After 30 minutes without progress: next run.
+  nap="${FOLDER_WAIT:-45}"; [ "$nap" -le 5 ] || nap=5; [ "$nap" -ge 1 ] || nap=1
+  while [ "$waited" -lt 1800 ]; do
+    scan_folders; case $? in 0) return 0;; 2) waited=0; continue;; esac
+    sleep "$nap"; waited=$((waited + nap)); answer_files
+  done
+}
+scan_folders() { # one look at every folder. return 0: nothing left to do, 1: a folder is not complete yet, 2: a folder was worked on, look again
+  local d base sig now old since tmp state=0
   tmp="$FOLDER_SEEN.tmp"; : > "$tmp"; now="$(date +%s)"
   for d in "$WATCH_DIR"/*/; do
     d="${d%/}"; base="${d##*/}"
@@ -238,11 +248,20 @@ process_folders() {
     if is_handled "$base/" || folder_ours "$d"; then continue; fi
     if [ -L "$d" ]; then log "SKIP link $base (not processed)"; mark_handled "$base/"; continue; fi
     case "$base" in *.app|*.pages|*.key|*.numbers|*.rtfd|*.bundle|*.photoslibrary) send "$base cannot be read. Export it as PDF."; mark_handled "$base/"; continue;; esac
-    [ -n "$(folder_files "$d" | head -n 1)" ] || [ -n "$(find -P "$d" -name '.*.icloud' 2>/dev/null | head -n 1)" ] || continue # empty, or still arriving
+    [ -n "$(folder_files "$d" | head -n 1)" ] || [ -n "$(find -P "$d" -name '.*.icloud' 2>/dev/null | head -n 1)" ] || {
+      # empty: maybe just created and filled in a moment
+      if [ -n "$(find -P "$d" -maxdepth 0 -mmin -10 2>/dev/null)" ]; then [ "$state" = 2 ] || state=1; fi; continue; }
     # start only when nothing has changed for a while: a copy or an iCloud sync may still be running
     sig="$(folder_sig "$d")"; old="$(LC_ALL=C grep -aF -- "	$base" "$FOLDER_SEEN" 2>/dev/null | NAME="$base" awk -F '\t' '$3 == ENVIRON["NAME"]' | tail -n 1)"; since="$now"
     if [ "$(printf '%s' "$old" | cut -f1)" = "$sig" ]; then since="$(printf '%s' "$old" | cut -f2)"; fi
-    if [ $((now - since)) -ge "${FOLDER_WAIT:-45}" ]; then build_guide "$d" "$sig"; else printf '%s\t%s\t%s\n' "$sig" "$since" "$base" >> "$tmp"; log "folder $base: waiting until it is complete"; fi
+    if [ $((now - since)) -ge "${FOLDER_WAIT:-45}" ]; then
+      build_guide "$d" "$sig"
+      if [ -d "$d" ] && ! is_handled "$base/"; then [ "$state" = 2 ] || state=1; else state=2; fi # still there: iCloud files are missing
+    else
+      [ "$state" = 2 ] || state=1
+      [ "$(printf '%s' "$old" | cut -f1)" = "$sig" ] || log "folder $base: waiting until it is complete"
+      printf '%s\t%s\t%s\n' "$sig" "$since" "$base" >> "$tmp"
+    fi
   done
-  mv -f "$tmp" "$FOLDER_SEEN"
+  mv -f "$tmp" "$FOLDER_SEEN"; return "$state"
 }

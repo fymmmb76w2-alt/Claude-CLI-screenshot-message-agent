@@ -157,7 +157,7 @@ Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases pa
 
 Drop a **folder** with your course material into the watched folder. The agent reads every file in it, also in subfolders, and saves one guide in Downloads. A folder `daně a pojistné 2026` becomes `DaněAPojistné2026_Agent_Guide.md`.
 
-1. Drop the folder. The agent starts when nothing in it has changed for 45 seconds, so a copy or an iCloud sync can finish; with the 60-second schedule this takes up to two minutes.
+1. Drop the folder. The agent starts when nothing in it has changed for 45 seconds, so a copy or an iCloud sync can finish.
 2. You get one message when it starts and one when the guide is finished. The folder is then moved to Downloads too.
 3. To use the guide: control panel > **Change settings** > step 3, **Guide**. It is in the list under its name.
 
@@ -237,7 +237,7 @@ If the agent updated itself and this folder still has older code, Change setting
 - `lib.sh`: functions shared by the setup, the app and the installer (versions, Claude sign-in, Finder and Contacts pickers)
 - `pick_contact.js`: the list of contacts
 - `check.sh`: checks every permission from inside the background job
-- `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
+- `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths`, plus a 60-second timer that macOS may delay), sends a test message
 - `process.sh`: evaluates new files and sends answers
 - `folders.sh`: makes a guide from a folder; with `base_rules.md` (the answer rules at the top of every guide), `split_pdf.js` (cuts long PDFs, uses PDFKit of macOS) and `office_text.pl` (text of PowerPoint and Excel files)
 - `notify.sh`: pluggable notifier (imessage, macos, ntfy), also runnable on its own to test

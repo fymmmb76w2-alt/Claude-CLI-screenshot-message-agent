@@ -44,7 +44,7 @@ claude_ready || { echo "Claude Code is not signed in. Run ./setup.sh, or: claude
 mkdir -p "$APP" "$WATCH_DIR"
 chmod 700 "$APP"
 # copy to a temporary name and rename: a running copy of a script (launchd job, autoupdate) keeps reading its old file
-for _f in process.sh notify.sh send_imessage.applescript notify_macos.applescript uninstall.sh control.sh check.sh autoupdate.sh; do
+for _f in process.sh notify.sh send_imessage.applescript notify_macos.applescript uninstall.sh control.sh check.sh autoupdate.sh folders.sh split_pdf.js office_text.pl base_rules.md; do
   cp "$HERE/$_f" "$APP/.new.$_f" && mv -f "$APP/.new.$_f" "$APP/$_f" || { echo "could not copy $_f"; exit 1; }
 done
 chmod +x "$APP/process.sh" "$APP/notify.sh" "$APP/uninstall.sh" "$APP/control.sh" "$APP/autoupdate.sh"
@@ -62,7 +62,8 @@ if [ -f "$APP/config.env" ]; then
   [ -n "${CLIPBOARD:-}" ] || CLIPBOARD="$(LC_ALL=C sed -n 's/^CLIPBOARD=\([01]\)$/\1/p' "$APP/config.env" | tail -n 1)"
   [ -n "${RUNNER_KIND:-}" ] || RUNNER_KIND="$(LC_ALL=C sed -n 's/^RUNNER_KIND=\([a-z]*\)$/\1/p' "$APP/config.env" | tail -n 1)"
   for _v in NTFY_SERVER NTFY_PRIORITY NTFY_TOKEN MACOS_SOUND NOTIFY_DELAY SEND_DELAY AUTO_UPDATE_HOURS \
-            MODEL DONE_DIR MAX_ANSWER_LINES MAX_ANSWER_BYTES MAX_FILE_BYTES MAX_FILES_PER_RUN CLAUDE_TIMEOUT; do
+            MODEL DONE_DIR MAX_ANSWER_LINES MAX_ANSWER_BYTES MAX_FILE_BYTES MAX_FILES_PER_RUN CLAUDE_TIMEOUT \
+            FOLDER_GUIDES FOLDER_WAIT GUIDE_MAX_PARTS GUIDE_MODEL GUIDE_TIMEOUT GUIDE_MAX_FILE_BYTES; do
     case "$_v" in NTFY_*|MACOS_SOUND|*_DELAY|AUTO_*) [ -z "${!_v+x}" ] || continue;; esac # given to this call: written below
     _l="$(LC_ALL=C grep -a "^$_v=" "$APP/config.env" | tail -n 1 || true)"
     [ -z "$_l" ] || KEEP="$KEEP$_l"$'\n'

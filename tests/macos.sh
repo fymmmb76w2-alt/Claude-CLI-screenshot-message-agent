@@ -22,10 +22,23 @@ echo "macOS $(sw_vers -productVersion), $(/bin/bash --version | head -n 1)"
 for f in *.sh "Study Agent.app/Contents/MacOS/StudyAgent"; do /bin/bash -n "$f"; ok $? "syntax $f"; done
 for f in *.applescript; do osacompile -o "$T/x.scpt" "$f"; ok $? "compiles $f"; done
 osacompile -l JavaScript -o "$T/x.scpt" pick_contact.js; ok $? "compiles pick_contact.js"
+# course material for the guide test: a PDF with 23 pages, Word, PowerPoint, a picture, a file that cannot be used
+C="$T/Kurz daně 1"; mkdir -p "$C/sub" "$T/z/ppt/slides"
+perl -e '$n = 23; @o = ("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" . join(" ", map { ($_ + 2) . " 0 R" } 1..$n) . "] /Count $n >>", map { "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>" } 1..$n);
+  $b = "%PDF-1.4\n"; for (0..$#o) { push @x, length $b; $b .= ($_ + 1) . " 0 obj\n$o[$_]\nendobj\n" } $p = length $b;
+  print $b, "xref\n0 ", @o + 1, "\n0000000000 65535 f \n", (map { sprintf "%010d 00000 n \n", $_ } @x), "trailer << /Size ", @o + 1, " /Root 1 0 R >>\nstartxref\n$p\n%%EOF\n"' > "$C/01 slides.pdf"
+echo "Slovo z Wordu žluťoučký" > "$T/w.txt"; textutil -convert docx -inputencoding UTF-8 -output "$C/02 text.docx" "$T/w.txt"
+echo '<p:sld><a:p><a:r><a:t>Text ze snímku</a:t></a:r></a:p></p:sld>' > "$T/z/ppt/slides/slide1.xml"; (cd "$T/z" && zip -qr "$C/03 deck.pptx" ppt)
+echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -D > "$C/sub/pic.png"
+echo x > "$C/video.mp4"
+[ "$(osascript -l JavaScript split_pdf.js "$C/01 slides.pdf" "$T/piece-" 10)" = 3 ]; ok $? "a PDF with 23 pages is split into 3 files"
+[ "$(osascript -l JavaScript -e 'ObjC.import("Quartz"); function run(a) { return a.map(f => Number($.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(f)).pageCount)).join(" ") }' "$T/piece-1.pdf" "$T/piece-2.pdf" "$T/piece-3.pdf")" = "10 10 3" ]; ok $? "the files have 10, 10 and 3 pages"
 
 cat > "$T/bin/claude" <<'C'
 #!/bin/bash
-case "$*" in "auth status") echo '{ "loggedIn": true }';; *input.*) echo '1 - b (ěščř)';; *) echo ok;; esac
+case "$*" in "auth status") echo '{ "loggedIn": true }';; *input.*) echo '1 - b (ěščř)';;
+*"course material"*) echo "### Files: $(ls | grep '^input' | tr '\n' ' ')";;
+"-p --model"*) m="$(cat)"; case "$m" in *"5 model answers"*) printf '```\n1\na\n```\n\n```\n2\nb\n```\n';; *"course material"*) printf '### Text\n%s\n' "${m##*:}";; *) echo ok;; esac;; *) echo ok;; esac
 C
 chmod +x "$T/bin/claude"; export PATH="$T/bin:$PATH"
 printf 'DONE_DIR=%q\n' "$D" > "$APP/config.env"
@@ -46,6 +59,17 @@ for ((i = 0; i < 90; i++)); do [ -f "$D/Snímek 1.txt" ] && break; sleep 1; done
 [ -f "$D/Snímek 1.txt" ]; ok $? "a new file is answered and moved (after ${i}s)"
 [ "$(LANG=en_US.UTF-8 pbpaste)" = '1 - b (ěščř)' ]; ok $? "the answer is on the clipboard, accents intact"
 [ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is unchanged after running"
+echo FOLDER_WAIT=5 >> "$APP/config.env"; cp -R "$C" "$W/"; G="$D/KurzDaně1_Agent_Guide.md"
+for ((i = 0; i < 200; i++)); do [ -d "$D/Kurz daně 1" ] && break; sleep 1; done
+[ -f "$G" ]; ok $? "a folder becomes a guide in the folder for finished files (after ${i}s)"
+[ -f "$G" ] || G=/dev/null
+grep -q '^## 0. OUTPUT RULES' "$G" && grep -q '^### Model answers' "$G"; ok $? "guide: the answer rules are at the top"
+grep -q 'Files: input-01.pdf input-02.pdf' "$G" && grep -q 'Files: input-01.pdf $' "$G"; ok $? "guide: PDF pages were split"
+grep -q 'žluťoučký' "$G"; ok $? "guide: Word text"
+grep -q 'Text ze snímku' "$G"; ok $? "guide: PowerPoint text"
+grep -q 'Files: input-1.jpg' "$G"; ok $? "guide: picture converted"
+grep -q '^- video.mp4 (unknown type)' "$G"; ok $? "guide: unusable files are listed"
+[ -f "$APP/my-guides/KurzDaně1_Agent_Guide.md" ]; ok $? "guide: the setup lists it"
 install_agent >/dev/null; ok $? "second installation"
 [ "$(sed -n 's/^done=//p' "$APP/check.result" 2>/dev/null)" = 1 ]; ok $? "the job starts again at once and finishes its check"
 [ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is not rebuilt, permissions stay"

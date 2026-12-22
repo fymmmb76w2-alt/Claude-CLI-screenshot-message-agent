@@ -183,7 +183,14 @@ place_processed() { # $1 = file; Downloads first, then .processed, else remember
   log "ERROR could not move ${f##*/} anywhere"; return 1
 }
 
-count=0
+# folders become guides (folders.sh). An automatic update from a version without it leaves the new files only in app/
+CODE_DIR=""
+for _d in "$APP_DIR" "$APP_DIR/app"; do if [ -f "$_d/folders.sh" ] && [ -f "$_d/base_rules.md" ]; then CODE_DIR="$_d"; break; fi; done
+# shellcheck disable=SC1091
+[ -z "$CODE_DIR" ] || source "$CODE_DIR/folders.sh"
+
+answer_files() { # answers every file that waits in the watched folder; also called while a guide is being made
+local count=0 processed f base ext staged prompt answer rc pieces k
 while :; do
   processed=0
   prune_handled
@@ -210,6 +217,11 @@ while :; do
     ext=$(printf '%s' "${base##*.}" | tr -cd 'A-Za-z0-9' | tr 'A-Z' 'a-z'); ext=${ext:0:10}; [ -n "$ext" ] || ext=dat
     rm -rf "$STAGE"; mkdir -p "$STAGE"; staged="$STAGE/input.$ext"
     cp -P -- "$f" "$staged" 2>>"$LOG" && [ ! -L "$staged" ] || { log "FAILED copy $base"; rm -rf "$STAGE"; continue; }
+    # a long PDF is split, because Claude can read only 10 pages at once without extra tools
+    if [ "$ext" = pdf ] && [ -n "$CODE_DIR" ]; then
+      pieces="$(split_pdf "$staged" "$STAGE/part-")"
+      case "$pieces" in ""|*[!0-9]*|0|1) rm -f "$STAGE"/part-*;; *) rm -f "$staged"; staged="$STAGE/part-1.pdf"; for ((k = 2; k <= pieces; k++)); do staged="$staged, then $STAGE/part-$k.pdf"; done;; esac
+    fi
     # shellcheck disable=SC2059
     prompt=$(printf "$PROMPT_TPL" "$staged")
     answer=$(ask "$prompt"); rc=$?
@@ -231,5 +243,10 @@ while :; do
   # rescan only if something was handled (new files may have arrived meanwhile)
   [ "$processed" = 1 ] || break
 done
+}
+
+answer_files
+[ -z "$CODE_DIR" ] || process_folders
+
 # opt-in automatic update (AUTO_UPDATE=1): rate-limited inside autoupdate.sh; scripts are replaced atomically, this run is unaffected
 if [ "${AUTO_UPDATE:-0}" = 1 ] && [ -f "$APP_DIR/autoupdate.sh" ]; then bash "$APP_DIR/autoupdate.sh" >/dev/null 2>&1 || true; fi

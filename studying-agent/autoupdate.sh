@@ -14,7 +14,7 @@ REPO="${UPDATE_REPO:-fymmmb76w2-alt/Claude-CLI-screenshot-message-agent}"
 case "$REPO" in */QUIZ.ME) REPO="fymmmb76w2-alt/Claude-CLI-screenshot-message-agent";; esac # the project moved; older installations have the former address in config.env
 REPO="${AU_REPO:-$REPO}"
 STAMP="$APP_DIR/autoupdate.stamp"
-RUNTIME_FILES="process.sh notify.sh send_imessage.applescript notify_macos.applescript control.sh check.sh uninstall.sh autoupdate.sh"
+RUNTIME_FILES="process.sh notify.sh send_imessage.applescript notify_macos.applescript control.sh check.sh uninstall.sh autoupdate.sh folders.sh split_pdf.js office_text.pl base_rules.md"
 FORCE=0; CHECK=0
 for a in "$@"; do case "$a" in --force) FORCE=1;; --check) CHECK=1;; esac; done
 log() { printf '%s autoupdate: %s\n' "$(date '+%F %T')" "$(printf '%s' "$*" | LC_ALL=C tr -d '\000-\037\177')" >> "$LOG"; [ -t 1 ] && printf '%s\n' "$*"; }

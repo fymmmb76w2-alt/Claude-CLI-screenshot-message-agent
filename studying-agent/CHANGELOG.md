@@ -4,6 +4,14 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+### Added
+- A folder dropped into the watched folder becomes a guide: `<Name>_Agent_Guide.md` in Downloads, made from all files in it (PDF, Word, PowerPoint, Excel, text, images), always with the same answer rules at the top (`base_rules.md`). It also appears in the setup under Guide. Question files are still answered while a guide is being made, and an interrupted guide continues where it stopped. Folders that were already there are left alone. Turn it off with `FOLDER_GUIDES=0`.
+
+### Fixed
+- Question PDFs with more than 10 pages: Claude needs an extra program for them that a Mac does not have. They are now split first.
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed

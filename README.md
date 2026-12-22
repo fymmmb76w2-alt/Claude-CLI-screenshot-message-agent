@@ -36,8 +36,12 @@ file dropped into the folder (also from an iPhone through iCloud Drive)
 |---|---|
 | Delivery | macOS banner, ntfy phone push (free, no account), iMessage, clipboard; any combination |
 | Folder | any folder, picked in Finder |
-| Guide | one of the [included guides](studying-agent/guides), **your own Markdown or text file**, or none |
+| Guide | one of the [included guides](studying-agent/guides), **your own Markdown or text file**, one made from a folder, or none |
 | iMessage number | from your contacts, or typed |
+
+## Make your own guide
+
+Drop a **folder** with lecture slides, notes and scans into the watched folder. The agent turns it into one guide, `<Name>_Agent_Guide.md`, in Downloads. Then choose it in the setup under Guide. [How it works, file types and limits](studying-agent/README.md#make-a-guide-from-a-folder)
 
 ## Everyday use
 
@@ -52,7 +56,7 @@ Updates install by themselves once a day unless you switch them off.
 ## Privacy and security
 
 - Claude runs with the `Read` tool only, on a private copy of one file at a time. It cannot run commands, change files or browse.
-- The file and your guide are sent to Claude under your own account. ntfy messages pass through the ntfy server.
+- Files, folders you drop for a guide, and your guide are sent to Claude under your own account. ntfy messages pass through the ntfy server.
 - Only put files into the folder that you or people you trust created.
 - The agent is not signed by Apple. What it may access, and the remaining risks, are in [SECURITY.md](studying-agent/SECURITY.md).
 

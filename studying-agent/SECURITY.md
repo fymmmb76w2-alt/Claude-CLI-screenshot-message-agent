@@ -32,6 +32,13 @@ Input handling:
 - Symlinks are skipped, files over `MAX_FILE_BYTES` (20 MB) go to `.failed`, at most `MAX_FILES_PER_RUN` (20) files per run, file names containing newlines are skipped, extensions are capped at 10 characters.
 - If the watched folder equals the destination folder, the destination falls back to `.processed` (no processing loop).
 
+Folders for a guide (`folders.sh`):
+
+- Every file is copied before it is read; links and hidden files are skipped. Text goes to Claude through stdin with `--tools ""`; for PDFs and images only `Read` exists, confined to the folder of that part.
+- PowerPoint and Excel files are read with `unzip -p` into memory (at most 20 MB per part, nothing is unpacked to disk); Word and HTML files are converted by `textutil -noload`, which loads nothing from the internet.
+- Usage is limited: at most `GUIDE_MAX_PARTS` (80) requests per folder, off by default when Downloads, Desktop, Documents or the home folder is watched, and it stops after two parts in a row without an answer.
+- A guide made from material you do not trust can contain wrong or planted text, and it steers later answers. Read it before you choose it.
+
 Output handling:
 
 - Control characters are stripped from answers and logs; answers are capped at `MAX_ANSWER_LINES` (60) lines and `MAX_ANSWER_BYTES` (12000) bytes, then "(answer truncated)".

@@ -153,6 +153,28 @@ Guides live in `guides/` and are named `<Subject>_Agent_Guide.md` (no course cod
 
 Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 
+## Make a guide from a folder
+
+Drop a **folder** with your course material into the watched folder. The agent reads every file in it, also in subfolders, and saves one guide in Downloads. A folder `daně a pojistné 2026` becomes `DaněAPojistné2026_Agent_Guide.md`.
+
+1. Drop the folder. The agent starts when nothing in it has changed for 45 seconds, so a copy or an iCloud sync can finish; with the 60-second schedule this takes up to two minutes.
+2. You get one message when it starts and one when the guide is finished. The folder is then moved to Downloads too.
+3. To use the guide: control panel > **Change settings** > step 3, **Guide**. It is in the list under its name.
+
+**What is in the guide:** the title, the answer rules (always the text of [`base_rules.md`](base_rules.md)), five model answers for the course, and the knowledge base: one section per file. Files that could not be used are listed at the end with the reason. **Check the guide before you rely on it**: it is an automatic summary. The material is the only source; a calculation in it that is wrong by its own numbers is marked `(!)`.
+
+| Read | Not read |
+|---|---|
+| PDF, Word (`docx`, `doc`), `odt`, `rtf`, PowerPoint (`pptx`), Excel (`xlsx`), text, Markdown, CSV, HTML, images (PNG, JPEG, HEIC, ...) | Keynote, Pages, Numbers, `ppt`, `xls`: export them as PDF. PDFs with a password, video, audio |
+
+From PowerPoint only text and speaker notes are read, not pictures. If the slides have important charts, export them as PDF.
+
+**Usage:** the material is worked through in parts (20 PDF pages, about 50 000 characters of text, or 5 images), and each part is one request to Claude under your account, plus one for the model answers. A folder with more than 80 parts is refused. If the usage limit is reached, the folder goes to `.failed`; finished parts are kept for 14 days, so move it back later and it continues.
+
+**Left alone:** folders that were in the watched folder before this version, or before you chose that folder. To use one, rename it. If Downloads, Desktop, Documents or your home folder itself is watched, the feature is off, because folders appear there all the time; `FOLDER_GUIDES=1` turns it on.
+
+Settings in `<install dir>/config.env`: `FOLDER_GUIDES` (0 = off), `GUIDE_MAX_PARTS` (80), `GUIDE_MODEL` (default: the same as for answers), `GUIDE_TIMEOUT` (900 seconds per part), `FOLDER_WAIT` (45 seconds).
+
 ## Automatic updates (on by default, can be switched off)
 
 When on, the agent checks the latest GitHub release once a day (at the end of a run), downloads `Study-Agent.zip`, verifies its SHA-256 against the published `Study-Agent.zip.sha256`, and replaces its own scripts and the loaded guide. It sends a notification ("Study agent updated to X"). Previous scripts stay in `<install dir>/previous/`. A new **major** version (for example 1.x to 2.x) is never installed automatically: you get a notification and update from the app. The installed version is in `<install dir>/VERSION`.
@@ -208,6 +230,7 @@ If the agent updated itself and this folder still has older code, Change setting
 - `check.sh`: checks every permission from inside the background job
 - `install.sh`: writes config, copies scripts to `<install dir>/`, registers the launchd agent (`WatchPaths` plus 60-second polling), sends a test message
 - `process.sh`: evaluates new files and sends answers
+- `folders.sh`: makes a guide from a folder; with `base_rules.md` (the answer rules at the top of every guide), `split_pdf.js` (cuts long PDFs, uses PDFKit of macOS) and `office_text.pl` (text of PowerPoint and Excel files)
 - `notify.sh`: pluggable notifier (imessage, macos, ntfy), also runnable on its own to test
 - `send_imessage.applescript`: sends one iMessage
 - `notify_macos.applescript`: shows one macOS banner (text and title via argv)

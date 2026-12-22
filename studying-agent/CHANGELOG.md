@@ -19,6 +19,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - Control panel in the terminal: opens by itself after the installation (no Enter), and has two new entries. **Change settings** goes back to the setup with the current choices filled in (Back on the first page returns to the panel). **Update now** looks for a new version, installs it with the stored settings and restarts the panel; an agent that is off stays off. The panel shows the installed version, and the installer's output is kept in `<install dir>/install.log`.
 
 ### Changed
+- The project moved to its own repository, `fymmmb76w2-alt/Claude-CLI-screenshot-message-agent`. Installed agents follow by themselves: automatic updates use the new address from this version on.
 - Colours follow the light or dark background of the terminal, with readable contrast on both; plain bold and inverted text if it cannot be detected (`SETUP_THEME=light|dark|plain`).
 - The window app has the same new choices, the Claude sign-in and the permission check.
 

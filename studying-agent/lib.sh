@@ -1,5 +1,5 @@
 # Shared by setup.sh, gui.sh, install.sh and update.sh (sourced; needs HERE = the project folder). Works with bash 3.2.
-REPO="${AU_REPO:-fymmmb76w2-alt/QUIZ.ME}"   # where releases come from; install.sh stores it for the automatic updates
+REPO="${AU_REPO:-fymmmb76w2-alt/Claude-CLI-screenshot-message-agent}"   # where releases come from; install.sh stores it for the automatic updates
 OSA="${OSASCRIPT:-osascript}"
 OPEN_CMD="${OPEN_CMD:-open}"
 
@@ -8,6 +8,10 @@ safe() { printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177'; } # strip control ch
 # ---------- versions ----------
 is_clone() { # this folder belongs to a git clone of the project; a downloaded copy does not (and never calls git: on a fresh Mac that opens an installer)
   { [ -e "$HERE/.git" ] || [ -e "$HERE/../.git" ]; } && git -C "$HERE" ls-files --error-unmatch update.sh >/dev/null 2>&1
+}
+updates_by_git() { # a clone of the project's former repository gets no new code there: such a copy is updated with releases, like a downloaded one
+  is_clone || return 1
+  case "$(git -C "$HERE" config --get remote.origin.url 2>/dev/null | tr 'A-Z' 'a-z')" in */quiz.me|*/quiz.me.git) return 1;; esac
 }
 local_version() { # version of the code in this folder
   local v=""

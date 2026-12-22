@@ -15,8 +15,8 @@ source "$APP/config.env"
 eval "$_env"
 for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then export "$_v"; fi; done
 echo "Installed before: $(cat "$APP/VERSION" 2>/dev/null || echo unknown)"
-if ! is_clone; then
-  echo "This folder is not a git clone (downloaded release): reinstalling the code in it with the stored settings."
+if ! updates_by_git; then
+  echo "This folder is not updated with git: reinstalling the code in it with the stored settings."
 else
 # show exactly what would change and ask before anything is pulled or executed (install.sh from the new code runs as you)
 git -C "$HERE" fetch --quiet || { echo "git fetch failed"; exit 1; }

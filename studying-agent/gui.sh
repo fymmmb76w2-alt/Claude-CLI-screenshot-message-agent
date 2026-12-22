@@ -259,7 +259,7 @@ In System Settings turn on Study Agent Helper$(uses_helper || echo ' (here: /bin
 
 # ---------- update, uninstall ----------
 update_agent() {
-  if is_clone; then
+  if updates_by_git; then
     git -C "$HERE" fetch --quiet 2>/dev/null || { ui_msg "Could not reach GitHub (git fetch failed)."; return; }
     local ch; ch="$(git -C "$HERE" diff --stat 'HEAD...@{u}' 2>/dev/null | tail -n 12)"
     if [ -z "$ch" ]; then ui_msg "Already up to date."; return; fi

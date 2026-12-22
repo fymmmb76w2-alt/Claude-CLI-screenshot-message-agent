@@ -235,7 +235,7 @@ update_now() { # sets NOTICE, or restarts the panel with the new code
   before="$(installed_version)"
   "$CONTROL_CMD" status "$APP" >/dev/null 2>&1 || keep=1
   printf '  Looking for a new version...\n'
-  if ! is_clone; then # downloaded copy: get the latest release
+  if ! updates_by_git; then # downloaded copy: get the latest release
     tag="${AU_LATEST_TAG:-$(curl -fsSL --max-time 20 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null)}"; tag="${tag##*/}"
     case "${tag#agent-v}" in ""|*[!0-9.]*) NOTICE="Update failed: could not reach the releases on GitHub."; return;; esac
     if ! ver_gt "${tag#agent-v}" "$VERSION_TAG" && ! ver_gt "${tag#agent-v}" "$before"; then NOTICE="Already up to date ($before)."; return; fi

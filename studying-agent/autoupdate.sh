@@ -10,7 +10,9 @@ APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1090
 source "${STUDY_AGENT_CONF:-$APP_DIR/config.env}" 2>/dev/null || exit 0
 LOG="$APP_DIR/agent.log"
-REPO="${AU_REPO:-${UPDATE_REPO:-fymmmb76w2-alt/QUIZ.ME}}"
+REPO="${UPDATE_REPO:-fymmmb76w2-alt/Claude-CLI-screenshot-message-agent}"
+case "$REPO" in */QUIZ.ME) REPO="fymmmb76w2-alt/Claude-CLI-screenshot-message-agent";; esac # the project moved; older installations have the former address in config.env
+REPO="${AU_REPO:-$REPO}"
 STAMP="$APP_DIR/autoupdate.stamp"
 RUNTIME_FILES="process.sh notify.sh send_imessage.applescript notify_macos.applescript control.sh check.sh uninstall.sh autoupdate.sh"
 FORCE=0; CHECK=0

@@ -1,11 +1,11 @@
 #!/bin/bash
 # One command from nothing to the setup screen: downloads the study agent and opens its setup, which takes care of everything else
 # (Claude Code, sign-in, permissions). Needs no git and no sudo. Run it again at any time: settings are kept.
-# usage: curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/QUIZ.ME/claude/funny-pasteur-p7faj7/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
+# usage: curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent/main/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
 # Environment: STUDY_AGENT_HOME = install folder (default ~/.studying-agent). Works with bash 3.2.
 
-REPO="fymmmb76w2-alt/QUIZ.ME"
-BRANCH="claude/funny-pasteur-p7faj7"
+REPO="fymmmb76w2-alt/Claude-CLI-screenshot-message-agent"
+BRANCH="main"
 FIRST_RELEASE=0.5.0   # the first release with this setup; until it is published the branch is used
 APP="${STUDY_AGENT_HOME:-$HOME/.studying-agent}"
 WEB="${BOOTSTRAP_WEB:-https://github.com}"; CODE="${BOOTSTRAP_CODE:-https://codeload.github.com}" # test hooks

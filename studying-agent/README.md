@@ -4,7 +4,7 @@ Watches a folder on a Mac. For each new file, Claude answers the questions in it
 
 ## Download and open (no terminal)
 
-[![Download Study Agent](https://img.shields.io/badge/Download-Study%20Agent-2ea44f?style=for-the-badge)](https://github.com/fymmmb76w2-alt/QUIZ.ME/releases/latest/download/Study-Agent.zip)
+[![Download Study Agent](https://img.shields.io/badge/Download-Study%20Agent-2ea44f?style=for-the-badge)](https://github.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent/releases/latest/download/Study-Agent.zip)
 
 1. Click the button. The browser saves `Study-Agent.zip` in Downloads; Safari unpacks it to `Downloads/Study Agent` (in other browsers double-click the zip).
 2. Open the `Study Agent` folder and double-click **Study Agent.app**. The first time, macOS may refuse an app from the internet: right-click it, choose Open, confirm (macOS 15: System Settings, Privacy & Security, Open Anyway).
@@ -15,7 +15,7 @@ The same window is the control panel afterwards: open the app again to turn the 
 ## Install with one command
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/QUIZ.ME/claude/funny-pasteur-p7faj7/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
+curl -fsSL https://raw.githubusercontent.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent/main/studying-agent/bootstrap.sh -o /tmp/study-agent.sh && bash /tmp/study-agent.sh
 ```
 
 Needs a Mac and a Claude account, nothing else: no git, no administrator password, nothing to adjust in the command. The next thing you see is the setup. It is also the way to repair or reinstall: settings are kept.
@@ -44,8 +44,8 @@ Then the control panel opens (see below).
 ## Install without the menu
 
 ```bash
-git clone --branch claude/funny-pasteur-p7faj7 https://github.com/fymmmb76w2-alt/QUIZ.ME.git quiz.me
-cd quiz.me
+git clone https://github.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent.git
+cd Claude-CLI-screenshot-message-agent
 cd studying-agent
 ./install.sh "+420XXXXXXXXX" "/full/path/to/watch/folder" "/full/path/to/install/dir"
 ```

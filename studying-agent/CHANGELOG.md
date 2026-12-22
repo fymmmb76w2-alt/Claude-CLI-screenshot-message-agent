@@ -11,6 +11,9 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - Running the uninstaller of a second installation twice removed the agent in `~/.studying-agent`. The uninstaller and `control.sh` now act only on the installation they belong to.
 - `release.sh` unpacks the finished zip and compares every file with the repository before anything is published.
 
+### Changed
+- Guide `TaxesSocialSecurity`: the first line of an answer is the question number; closed questions are answered with the letter of the correct option (options without letters are lettered from a).
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

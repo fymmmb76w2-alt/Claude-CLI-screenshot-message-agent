@@ -1,6 +1,6 @@
 #!/bin/bash
 # Turn the study agent on or off without uninstalling it.
-# usage: control.sh status|on|off [install dir]      (install dir default: the folder of this script, else ~/.studying-agent)
+# usage: control.sh status|on|off [install dir]      (install dir default: the folder of this script, or ~/.studying-agent when run from the project folder)
 #   off: stops the launchd job and disables it, so it also stays off after logout/reboot. Files and settings are kept.
 #   on : enables the job and starts it again; it processes whatever is waiting in the watched folder.
 #   check [install dir] [quiet]: the background job checks every permission now and writes check.result
@@ -8,7 +8,7 @@
 # exit code of "status": 0 = on, 1 = off.
 CMD="${1:-status}"
 APP="${2:-$(cd "$(dirname "$0")" && pwd)}"
-[ -f "$APP/config.env" ] || APP="$HOME/.studying-agent"
+[ -f "$APP/config.env" ] || [ ! -f "$APP/install.sh" ] || APP="$HOME/.studying-agent" # only from the project folder, never from another installation
 [ -f "$APP/config.env" ] || { echo "no installation found (config.env missing in $APP)"; exit 2; }
 # byte-wise (C locale): BSD sed/tr stop with "illegal byte sequence" on a config that contains bytes invalid in UTF-8
 LABEL=$(LC_ALL=C sed -n 's/^LABEL=//p' "$APP/config.env" | LC_ALL=C tr -cd 'A-Za-z0-9._-')

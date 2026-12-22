@@ -1,7 +1,9 @@
 #!/bin/bash
 # usage: <install dir>/uninstall.sh   (or ./uninstall.sh for the default ~/.studying-agent)
 APP="$(cd "$(dirname "$0")" && pwd)"
-[ -f "$APP/config.env" ] || APP="$HOME/.studying-agent"
+# only the copy in the project folder (install.sh is next to it) means the default installation; an installed copy never touches another one
+[ -f "$APP/config.env" ] || [ ! -f "$APP/install.sh" ] || APP="$HOME/.studying-agent"
+[ -f "$APP/config.env" ] || { echo "nothing to remove: no installation in $APP"; exit 1; }
 # shellcheck disable=SC1090
 LABEL=$(LC_ALL=C sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9._-')
 [ -n "$LABEL" ] || LABEL=com.studying-agent

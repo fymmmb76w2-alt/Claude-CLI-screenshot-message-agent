@@ -4,13 +4,24 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
 - The answer of every processed file (single question, several questions or screenshot) is also copied to the macOS clipboard with `pbcopy`, as plain text with control characters removed and accents kept. The copy happens before the messages are sent, so it is ready at once. `CLIPBOARD=0` in `<install dir>/config.env` turns it off. With several files in one run the clipboard holds the last answer.
+- Automatic updates, on by default for new installs and offered as a question in every setup (`AUTO_UPDATE=1`): once a day, at the end of a run, the agent checks the latest GitHub release, verifies the SHA-256 of `Study-Agent.zip`, and replaces its own scripts and the loaded guide atomically (previous ones are kept in `previous/`). Major versions are never applied automatically; you get a notification instead. Switch it in the setup (terminal and window), in the app's main menu, or with `control.sh autoupdate <install dir> on|off`; update right now with `<install dir>/autoupdate.sh --force`.
+- The installer copies scripts through a temporary name and renames them, so a running agent is never overwritten in place.
 
 ### Changed
 - Terminal setup navigation: every page after the first has a Back row; Backspace, left arrow or `b` goes to the previous page (typing `<` and Enter does the same in a text prompt, clicking the Back row works with the mouse), right arrow selects in single-choice lists, `q` quits. Each question is its own page and Back returns to the exact previous question, including from the summary.
 - `BusinessValuation` and `TaxesSocialSecurity` guides: new output rule 8 (one simple correct answer, never a discussion of the other options, alternatives or exceptions), conceptual and multiple-choice answers shortened to the answer plus at most one reason line, model answers trimmed accordingly.
 - Guide names no longer contain course codes: `Econometrics_Agent_Guide.md`, `TaxesSocialSecurity_Agent_Guide.md`, `BusinessValuation_Agent_Guide.md` (standard `<Subject>_Agent_Guide.md`). `guides/RENAMES` maps the old names, so installed agents (also through automatic updates) keep their guide.
+
+### Fixed
+- Terminal setup rebuilt on full-screen pages drawn at absolute screen positions (no more rows piling up or drifting; long values are clipped to the window width), keys and mouse reports are no longer echoed, the path prompt supports arrow keys (readline) and refuses relative or non-existing folders, a damaged saved folder is no longer offered as "Keep current".
+- Scrolling the mouse wheel in a menu no longer prints mouse codes (`^[[<64;116;24M`) or stacks copies of the menu: input echo is off while a menu is open and a menu is redrawn only when something changed.
+- `control.sh`/`uninstall.sh` read `config.env` byte-wise: on macOS `sed` failed with "illegal byte sequence" on a config containing bytes that are invalid in UTF-8, which made the panel show OFF with "LABEL missing". A missing or damaged config is now reported as such instead of OFF.
+- Apple Terminal: mouse reporting is off by default there (it printed mouse codes as text); the menus work with the keyboard, or use `Study Agent.app` for buttons. `SETUP_MOUSE=1` forces it on. Every mouse mode is switched off when the setup starts and ends, and the setup banner shows its version.
+- `install.sh` refuses folders, install folders and phone numbers containing control characters (a path made of arrow-key escape codes used to be accepted and even created as a folder).
 
 ## [0.2.0] - 2026-12-21
 
@@ -21,16 +32,7 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - `update.sh` and the app's Update work for downloaded (non-git) folders too.
 - `.DS_Store` ignored; `release.sh` ignores untracked files.
 
-### Added (automatic updates)
-- Automatic updates, on by default for new installs and offered as a question in every setup (`AUTO_UPDATE=1`): once a day, at the end of a run, the agent checks the latest GitHub release, verifies the SHA-256 of `Study-Agent.zip`, and replaces its own scripts and the loaded guide atomically (previous ones are kept in `previous/`). Major versions are never applied automatically; you get a notification instead. Switch it in the setup (terminal and window), in the app's main menu, or with `control.sh autoupdate <install dir> on|off`; update right now with `<install dir>/autoupdate.sh --force`.
-- The installer copies scripts through a temporary name and renames them, so a running agent is never overwritten in place.
-
 ### Fixed
-- Terminal setup rebuilt on full-screen pages drawn at absolute screen positions (no more rows piling up or drifting; long values are clipped to the window width), keys and mouse reports are no longer echoed, the path prompt supports arrow keys (readline) and refuses relative or non-existing folders, a damaged saved folder is no longer offered as "Keep current".
-- Scrolling the mouse wheel in a menu no longer prints mouse codes (`^[[<64;116;24M`) or stacks copies of the menu: input echo is off while a menu is open and a menu is redrawn only when something changed.
-- `control.sh`/`uninstall.sh` read `config.env` byte-wise: on macOS `sed` failed with "illegal byte sequence" on a config containing bytes that are invalid in UTF-8, which made the panel show OFF with "LABEL missing". A missing or damaged config is now reported as such instead of OFF.
-- Apple Terminal: mouse reporting is off by default there (it printed mouse codes as text); the menus work with the keyboard, or use `Study Agent.app` for buttons. `SETUP_MOUSE=1` forces it on. Every mouse mode is switched off when the setup starts and ends, and the setup banner shows its version.
-- `install.sh` refuses folders, install folders and phone numbers containing control characters (a path made of arrow-key escape codes used to be accepted and even created as a folder).
 - Terminal setup, delivery menu: Enter on an entry now toggles it (before, Enter only continued and left the previous choice, for example iMessage, unchanged). Continue is a row you reach with the down arrow (or press `c`).
 - Guide lists no longer show `guides/README.md` as a guide.
 

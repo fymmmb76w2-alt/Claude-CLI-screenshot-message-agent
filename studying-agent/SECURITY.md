@@ -88,4 +88,4 @@ On by default (switch off in the setup, in the app menu or with `control.sh auto
 
 ## Reporting
 
-Open an issue in this repository without including tokens, phone numbers or personal paths.
+Report vulnerabilities privately: [Report a vulnerability](https://github.com/fymmmb76w2-alt/Claude-CLI-screenshot-message-agent/security/advisories/new). Do not include tokens, phone numbers or personal paths.

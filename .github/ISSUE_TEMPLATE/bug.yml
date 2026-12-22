@@ -3,7 +3,7 @@ description: Report a problem with the setup or the agent
 body:
   - type: markdown
     attributes:
-      value: Try **Check permissions** in the control panel first. Remove phone numbers, ntfy topics and personal paths from everything you paste; this page is public. Report security problems privately instead: Security tab, Report a vulnerability.
+      value: Try **Check permissions** in the control panel first. Remove phone numbers, ntfy topics and personal paths from everything you paste; this page is public. Report security problems privately instead (Security tab, Report a vulnerability).
   - type: textarea
     id: what
     attributes: { label: "What happened, and what did you expect?" }

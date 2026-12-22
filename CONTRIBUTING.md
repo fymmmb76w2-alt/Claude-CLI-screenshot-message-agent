@@ -1,6 +1,6 @@
 # Contributing
 
-1. Create a branch from `main` and open a pull request. `main` is what new users install until the next release, so nothing goes there untested.
+1. Collaborators may push to `main` directly; everyone else opens a pull request. The install command starts with `bootstrap.sh` from `main`, so a mistake in that file reaches new users at once: run the test (step 3) before you push.
 2. Every change a user can notice needs a line under `[Unreleased]` in `studying-agent/CHANGELOG.md` and, if it changes how something is used, an update of the manual.
 3. The test must pass: `bash tests/macos.sh` on a Mac. It installs the agent into a temporary folder with a stand-in for Claude, so it costs nothing and does not touch your own installation. GitHub runs it on every pull request.
 

@@ -81,7 +81,8 @@ plan_folder() { # plan_folder <folder>; return 1: try again at the next run (iCl
       pdf) add_pdf "$rel";;
       md|markdown|txt|csv|tsv|tex|srt|vtt|r|py|sql|json|xml) add_text "$rel" "$W/in";;
       doc|docx|odt|rtf|html|htm|webarchive) # -noload: nothing is fetched from the internet
-        if textutil -convert txt -encoding UTF-8 -noload -format "$(case "$ext" in htm) echo html;; *) echo "$ext";; esac)" -output "$W/out" "$W/in" >/dev/null 2>>"$LOG"; then add_text "$rel" "$W/out"; else skip_file "$rel" "it cannot be converted"; fi;;
+        [ "$ext" != htm ] || ext=html
+        if textutil -convert txt -encoding UTF-8 -noload -format "$ext" -output "$W/out" "$W/in" >/dev/null 2>>"$LOG"; then add_text "$rel" "$W/out"; else skip_file "$rel" "it cannot be converted"; fi;;
       pptx|xlsx) if perl "$CODE_DIR/office_text.pl" "$ext" "$W/in" > "$W/out" 2>>"$LOG"; then add_text "$rel" "$W/out"; else skip_file "$rel" "no text in it"; fi;;
       png|jpg|jpeg|gif|webp|heic|heif|tif|tiff|bmp) add_image "$rel" "$ext";;
       key|pages|numbers|ppt|xls) skip_file "$rel" "export it as PDF";;

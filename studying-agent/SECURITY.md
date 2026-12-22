@@ -57,6 +57,10 @@ Installer and files:
 
 The one-line command downloads `bootstrap.sh` from this repository over HTTPS and runs it as you, without sudo. It runs code from three sources: Apple (`xcode-select --install`), Anthropic (`https://claude.ai/install.sh`) and this repository. There is no signature check beyond TLS, so macOS's warning about pasted commands is justified: read the script first. The sign-in is done by `claude auth login` in the browser; the script never sees a password or token.
 
+## Update now (terminal panel)
+
+In a git clone it runs `update.sh`, which lists the changed files and asks before anything is applied. In a downloaded folder there is no diff to show: choosing the entry downloads the latest release over HTTPS, compares its SHA-256 with the published one and runs its `update.sh`. The limits described under Automatic updates apply (the checksum comes from the same place as the zip). `install.log` contains the ntfy topic; it is stored with owner-only permissions in the install folder.
+
 ## Automatic updates
 
 On by default (switch off in the setup, in the app menu or with `control.sh autoupdate <install dir> off`). When on, the agent downloads code from this repository's latest GitHub release and runs it as you, so whoever controls the repository (or its GitHub account) controls the agent. Checks: HTTPS from `github.com` release URLs only; SHA-256 of the zip must equal the published checksum (this detects a damaged or swapped zip, not a compromised release, because the checksum comes from the same place); the zip must carry the announced version; every script must pass a syntax check; a new major version is never applied automatically; scripts are replaced atomically and the previous ones are kept. Protect the GitHub account with two-factor authentication and switch it off if you do not want to trust it.

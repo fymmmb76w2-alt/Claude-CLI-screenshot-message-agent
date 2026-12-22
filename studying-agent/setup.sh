@@ -1,7 +1,7 @@
 #!/bin/bash
 # Interactive setup wizard: full-screen pages with coloured menus (keyboard AND mouse clicks), Finder folder picker, then runs install.sh.
 # usage: ./setup.sh [install dir (default ~/.studying-agent)]
-#        ./setup.sh --control [install dir]   skip the setup and open only the on/off panel
+#        ./setup.sh --control [install dir]   skip the setup and open only the control panel (on/off, change settings, update)
 # Keys: up/down (or k/j) or mouse wheel move, Enter/space/click toggles an entry (multi-select), the Continue row or c confirms,
 #       a click on an entry in a single-choice menu selects it, q quits.
 # Environment: NO_MOUSE=1 keyboard only, SETUP_ASCII=1 plain symbols. Works with bash 3.2 (macOS default).
@@ -9,8 +9,10 @@
 # Mouse clicks need a terminal with mouse reporting (iTerm2, Terminal.app with View > Allow Mouse Reporting, Ghostty, kitty, ...).
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ONLY_CONTROL=0; if [ "${1:-}" = "--control" ]; then ONLY_CONTROL=1; shift; fi
+ONLY_CONTROL=0; FROM_PANEL=0
+case "${1:-}" in --control) ONLY_CONTROL=1; shift;; --settings) FROM_PANEL=1; shift;; esac   # --settings: the setup opened from the panel, Back returns there
 APP="${1:-${APP:-$HOME/.studying-agent}}"
+REPO="${AU_REPO:-fymmmb76w2-alt/QUIZ.ME}"
 INSTALL_CMD="${INSTALL_CMD:-$HERE/install.sh}"
 CONTROL_CMD="${CONTROL_CMD:-$HERE/control.sh}"
 TTY_IN="${SETUP_TTY:-/dev/tty}"
@@ -218,32 +220,83 @@ finder_pick() { # prints the chosen folder (no trailing slash) or nothing if can
   osascript -e 'on run argv' -e 'try' -e 'POSIX path of (choose folder with prompt "Select the folder the agent should watch" default location (POSIX file (item 1 of argv)))' -e 'end try' -e 'end run' -- "$start" 2>/dev/null | sed 's#/$##'
 }
 
-# ---------- agent on/off panel (stays open until you quit) ----------
+# ---------- agent control panel (stays open until you quit) ----------
+is_clone() { # this folder belongs to a git clone of the project (.git is one level up); a downloaded release does not
+  { [ -e "$HERE/.git" ] || [ -e "$HERE/../.git" ]; } && git -C "$HERE" ls-files --error-unmatch update.sh >/dev/null 2>&1
+}
+ver_gt() { # ver_gt A B: A newer than B (only the X.Y.Z part counts)
+  local IFS=. i; local -a a=(${1%%-*}) b=(${2%%-*})
+  case "${1%%-*}${2%%-*}" in *[!0-9.]*) return 1;; esac # "unknown" or a bare commit id: cannot tell
+  for i in 0 1 2; do [ "${a[$i]:-0}" -gt "${b[$i]:-0}" ] && return 0; [ "${a[$i]:-0}" -lt "${b[$i]:-0}" ] && return 1; done
+  return 1
+}
+installed_version() { cat "$APP/VERSION" 2>/dev/null || echo unknown; }
+open_panel() { PANEL_NOTICE="${1:-}" PANEL_TOPIC="${2:-}" exec "${3:-$HERE}/setup.sh" --control "$APP"; } # a fresh process: new code, current settings
+
+update_now() { # sets NOTICE, or restarts the panel with the new code
+  local before keep=0 out rc last src="$HERE" tag tmp dst n=1
+  before="$(installed_version)"
+  "$CONTROL_CMD" status "$APP" >/dev/null 2>&1 || keep=1
+  printf '  Looking for a new version...\n'
+  if ! is_clone; then # downloaded folder: get the latest release next to it, like the app does
+    tag="${AU_LATEST_TAG:-$(curl -fsSL --max-time 20 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null)}"; tag="${tag##*/}"
+    case "${tag#agent-v}" in ""|*[!0-9.]*) NOTICE="Update failed: could not reach the releases on GitHub."; return;; esac
+    if ! ver_gt "${tag#agent-v}" "$VERSION_TAG" && ! ver_gt "${tag#agent-v}" "$before"; then NOTICE="Already up to date ($before)."; return; fi
+    tmp="$(mktemp -d)" || return
+    local base="${AU_BASE:-https://github.com/$REPO/releases/download/$tag}"
+    if ! { curl -fsSL --max-time 180 -o "$tmp/a.zip" "$base/Study-Agent.zip" && curl -fsSL --max-time 30 -o "$tmp/a.sha" "$base/Study-Agent.zip.sha256"; }; then rm -rf "$tmp"; NOTICE="Update failed: the download did not finish."; return; fi
+    if [ "$(awk '{print $1; exit}' "$tmp/a.sha")" != "$({ shasum -a 256 "$tmp/a.zip" 2>/dev/null || sha256sum "$tmp/a.zip"; } | awk '{print $1}')" ] || ! unzip -q "$tmp/a.zip" -d "$tmp/x" 2>/dev/null || [ ! -f "$tmp/x/Study Agent/update.sh" ]; then
+      rm -rf "$tmp"; NOTICE="Update failed: the downloaded file is damaged. Nothing was changed."; return
+    fi
+    dst="$HOME/Downloads/Study Agent ${tag#agent-v}"; src="$dst"; while [ -e "$src" ]; do n=$((n + 1)); src="$dst ($n)"; done
+    mkdir -p "$HOME/Downloads" && mv "$tmp/x/Study Agent" "$src" || { rm -rf "$tmp"; NOTICE="Update failed: could not write to Downloads."; return; }
+    rm -rf "$tmp"
+  fi
+  out="$(mktemp)"
+  KEEP_OFF=$keep UPDATE_SKIP_SAME=1 "$src/update.sh" "$APP" <&3 2>&1 | tee "$out"; rc=${PIPESTATUS[0]}
+  last="$(safe_lines < "$out" | grep -v '^[[:space:]]*$' | tail -n 1)"
+  if [ "$rc" != 0 ]; then NOTICE="Update failed: $last"
+  elif grep -q 'Aborted\.$' "$out"; then NOTICE="Update cancelled. Nothing was changed."
+  elif [ "$(installed_version)" = "$before" ]; then NOTICE="Already up to date ($before)."
+  else NOTICE="Updated: $before -> $(installed_version)"; rm -f "$out"; [ "$src" = "$HERE" ] || NOTICE="$NOTICE. New folder: $src"; open_panel "$NOTICE" "" "$src"; fi
+  rm -f "$out"
+}
+safe_lines() { LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+
 control_panel() {
-  local st rc
+  local st rc NOTICE="${PANEL_NOTICE:-}" topic="${PANEL_TOPIC:-}"
+  unset PANEL_NOTICE PANEL_TOPIC
   while :; do
     page
     pl "  ${BOLD}Agent control${RST}  ${DIM}(leave this open and turn the agent off when you are done studying)${RST}"
     "$CONTROL_CMD" status "$APP" >/dev/null 2>&1; rc=$?
-    if [ "$rc" = 2 ]; then # no installation, or a damaged config.env: say so instead of showing OFF
-      pl ""; pl "  $("$CONTROL_CMD" status "$APP" 2>&1 | tail -n 1 | cut -c1-$((COLS - 6)))"
-      pl "  Run ./setup.sh again and choose Install now."; return 0
-    fi
-    if [ "$rc" = 0 ]; then
-      pl ""; pl "  Status: ${BTN} ON ${RST}  watching for new files"
-      ITEMS=("Turn OFF" "Quit, leave it ON"); DESCS=("stop the agent now" "keep it running in the background")
-    else
-      pl ""; pl "  Status: "$'\033[48;5;240m\033[38;5;255m\033[1m'" OFF ${RST}  not watching"
-      ITEMS=("Turn ON" "Quit, leave it OFF"); DESCS=("start the agent again" "stays stopped, also after reboot")
-    fi
     pl ""
-    MODE=single; CUR=0; run_menu
+    if [ "$rc" = 2 ]; then # no installation, or a damaged config.env: say so instead of showing OFF
+      pl "  $(clip "$("$CONTROL_CMD" status "$APP" 2>&1 | tail -n 1)" $((COLS - 6)))"
+      ITEMS=("Set up"); DESCS=("choose the settings and install")
+    elif [ "$rc" = 0 ]; then
+      pl "  Status: ${BTN} ON ${RST}  watching for new files   ${DIM}version $(clip "$(installed_version)" 24)${RST}"
+      ITEMS=("Turn OFF" "Change settings" "Update now"); DESCS=("stop the agent now" "back to the setup, your current choices are filled in" "look for a new version and install it")
+    else
+      pl "  Status: "$'\033[48;5;240m\033[38;5;255m\033[1m'" OFF ${RST}  not watching   ${DIM}version $(clip "$(installed_version)" 24)${RST}"
+      ITEMS=("Turn ON" "Change settings" "Update now"); DESCS=("start the agent again" "back to the setup, your current choices are filled in" "look for a new version and install it")
+    fi
+    ITEMS+=("Quit"); if [ "$rc" = 0 ]; then DESCS+=("the agent keeps running in the background"); else DESCS+=("the agent stays off, also after reboot"); fi
+    [ -z "$NOTICE" ] || pl "  $(clip "$NOTICE" $((COLS - 6)))"
+    [ "$topic" != 1 ] || [ -z "$CUR_TOPIC" ] || pl "  $(clip "ntfy topic to subscribe to on your phone: $CUR_TOPIC" $((COLS - 6)))"
+    pl ""
+    NOTICE=""
+    MODE=single; CUR=0; CAN_BACK=0; run_menu
     case "${ITEMS[$CUR]}" in
-      "Turn OFF") "$CONTROL_CMD" off "$APP";;
-      "Turn ON") "$CONTROL_CMD" on "$APP";;
+      "Turn OFF") NOTICE="$("$CONTROL_CMD" off "$APP" 2>&1 | tail -n 1)"; case "$NOTICE" in OFF*) NOTICE="";; esac;;
+      "Turn ON") NOTICE="$("$CONTROL_CMD" on "$APP" 2>&1 | tail -n 1)"; case "$NOTICE" in ON*) NOTICE="";; esac;;
+      "Change settings"|"Set up")
+        # reinstalling from an older folder (the agent updated itself meanwhile) would silently go back to the old version
+        if ver_gt "$(installed_version)" "$VERSION_TAG"; then NOTICE="This folder has the older version $VERSION_TAG. Choose Update now first, then Change settings."; continue; fi
+        exec "$HERE/setup.sh" --settings "$APP";;
+      "Update now") update_now;;
       *) st="$("$CONTROL_CMD" status "$APP" 2>&1)"; printf '  %s\n' "$st"; return 0;;
     esac
-    sleep 1
   done
 }
 if [ "$ONLY_CONTROL" = 1 ]; then control_panel; exit 0; fi
@@ -257,13 +310,14 @@ header() { page; step "$1" "$2"; shift 2; local c; for c in "$@"; do ctx "$c"; d
 while :; do
   case "$STEP" in
     1) # delivery
-      CAN_BACK=0; header 1 "How should answers be delivered?"
+      CAN_BACK=$FROM_PANEL; header 1 "How should answers be delivered?"
       MODE=multi
       ITEMS=("macOS banner" "ntfy phone push" "iMessage" "Telegram bot" "Pushover")
       DESCS=("on this computer only" "free app, no account" "to a phone number" "your own bot" "paid app, one-time")
       CHECKED=(0 0 0 0 0)
       for ((i = 0; i < 5; i++)); do case ",$NOTIFY," in *",${NKEYS[$i]},"*) CHECKED[$i]=1;; esac; done
       CUR=0; run_menu
+      [ "$NAV" = back ] && open_panel "Settings not changed."
       NOTIFY=""
       for ((i = 0; i < 5; i++)); do [ "${CHECKED[$i]}" = 1 ] && NOTIFY="${NOTIFY:+$NOTIFY,}${NKEYS[$i]}"; done
       if [ -z "$NOTIFY" ]; then NOTIFY="$CUR_NOTIFY"; printf '  Select at least one delivery method.\n'; sleep 1; continue; fi
@@ -341,13 +395,22 @@ while :; do
       MODE=single; ITEMS=("Install now" "Cancel"); DESCS=("apply these settings" "change nothing"); CUR=0
       run_menu
       if [ "$NAV" = back ]; then STEP=4; FIDX=$FLAST; continue; fi
-      [ "$CUR" = 0 ] || { printf '  Nothing changed.\n'; exit 0; }
+      [ "$CUR" = 0 ] || { [ "$FROM_PANEL" = 1 ] && open_panel "Settings not changed."; printf '  Nothing changed.\n'; exit 0; }
       break;;
   esac
 done
 case ",$NOTIFY," in *",imessage,"*) ;; *) PHONE="";; esac
 
+OUT="$(mktemp)"
 AUTO_UPDATE="$AUTO_UPDATE_SEL" NOTIFY="$NOTIFY" NTFY_TOPIC="$TOPIC" TELEGRAM_BOT_TOKEN="$TG_TOKEN" TELEGRAM_CHAT_ID="$TG_CHAT" \
   PUSHOVER_TOKEN="$PO_TOKEN" PUSHOVER_USER="$PO_USER" \
-  "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" || exit $?
-[ "$INTERACTIVE" = 1 ] && { printf '\n  Press Enter to open the on/off panel...'; read -r _ <&3; CAN_BACK=0; control_panel; }
+  "$INSTALL_CMD" "$PHONE" "$WATCH_DIR" "$APP" "$GUIDE" 2>&1 | tee "$OUT"
+rc=${PIPESTATUS[0]}; [ "$rc" = 0 ] || { rm -f "$OUT"; exit "$rc"; }
+# the panel opens by itself; what the installer printed stays readable in install.log
+if [ "$INTERACTIVE" = 1 ]; then
+  if grep -q '^WARNING' "$OUT"; then MSG="Installed, but the test notification failed. Details: install.log in the install folder"; else MSG="Installed. A test notification was sent. Details: install.log in the install folder"; fi
+  mv -f "$OUT" "$APP/install.log" 2>/dev/null || rm -f "$OUT"
+  T=0; case ",$NOTIFY," in *",ntfy,"*) T=1;; esac
+  open_panel "$MSG" "$T"
+fi
+rm -f "$OUT"

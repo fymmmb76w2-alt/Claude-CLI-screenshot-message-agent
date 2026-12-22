@@ -5,9 +5,13 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 ## [Unreleased]
 
 ### Added
+- Control panel in the terminal: opens by itself after the installation (no Enter), and has two new entries. **Change settings** goes back to the setup with the current choices filled in (Back on the first page returns to the panel). **Update now** looks for a new version, installs it with the stored settings and restarts the panel; an agent that is off stays off. The panel shows the installed version, and the installer's output is kept in `<install dir>/install.log`.
 - `bootstrap.sh`, one command for a fresh Mac: installs git (Apple's Command Line Tools) and waits for it, installs Claude Code and starts the sign-in in a second Terminal window, downloads the agent and opens the setup. It can be run again; finished steps are skipped.
 
 ### Fixed
+- `update.sh` and the app's Update never downloaded anything in a git clone (they looked for `.git` in the wrong folder and only reinstalled the code already there). They now fetch, show the changes and ask, as documented.
+- Settings added to `config.env` by hand (`CLIPBOARD`, `MODEL`, `DONE_DIR`, `NTFY_SERVER`, delays, limits) survive a reinstall, an update and a change of settings. Before, the setup dropped them, so a self-hosted ntfy server silently went back to the public one.
+- Updating from a newly downloaded folder uses the guide of the new version instead of the one in the old folder.
 - README install commands: the comment after `git checkout` was read as file names by zsh (`pathspec '#' did not match`), so the checkout failed and the setup was not found.
 - `install.sh` finds a freshly installed `claude` in `~/.local/bin` even when that folder is not in `PATH`.
 - Terminal setup: guide names up to 26 characters are shown in full (`FinancialMarketRegulation` was cut to `FinancialMarketRegu...`).

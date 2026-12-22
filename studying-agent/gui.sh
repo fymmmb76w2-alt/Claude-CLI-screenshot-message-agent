@@ -201,10 +201,13 @@ $out"; fi
 }
 
 # ---------- update, uninstall ----------
+is_clone() { # this folder belongs to a git clone of the project (.git is one level up); a downloaded release does not
+  { [ -e "$HERE/.git" ] || [ -e "$HERE/../.git" ]; } && git -C "$HERE" ls-files --error-unmatch update.sh >/dev/null 2>&1
+}
 update_agent() {
-  if [ -d "$HERE/.git" ]; then
+  if is_clone; then
     git -C "$HERE" fetch --quiet 2>/dev/null || { ui_msg "Could not reach GitHub (git fetch failed)."; return; }
-    local ch; ch="$(git -C "$HERE" diff --stat 'HEAD..@{u}' 2>/dev/null | tail -n 12)"
+    local ch; ch="$(git -C "$HERE" diff --stat 'HEAD...@{u}' 2>/dev/null | tail -n 12)"
     if [ -z "$ch" ]; then ui_msg "Already up to date."; return; fi
     [ "$(ui_buttons "These changes would be applied:
 

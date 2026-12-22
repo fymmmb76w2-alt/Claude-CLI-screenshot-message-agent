@@ -57,6 +57,16 @@ fi
 VERSION="$(git -C "$HERE" describe --tags --always --match "agent-v*" 2>/dev/null | sed "s/^agent-v//" || true)"; [ -n "$VERSION" ] || { [ -f "$HERE/RELEASE_VERSION" ] && VERSION="$(tr -cd "0-9A-Za-z._-" < "$HERE/RELEASE_VERSION")"; }; [ -n "$VERSION" ] || VERSION=unknown
 printf '%s' "$VERSION" > "$APP/VERSION"
 # every value is written with %q: config.env is sourced by bash, so a folder named x$(cmd) must stay inert text
+# settings that were added to config.env by hand survive a reinstall (their lines are copied as they are)
+KEEP=""
+if [ -f "$APP/config.env" ]; then
+  for _v in NTFY_SERVER NTFY_PRIORITY NTFY_TOKEN MACOS_SOUND NOTIFY_DELAY SEND_DELAY AUTO_UPDATE_HOURS \
+            MODEL DONE_DIR CLIPBOARD MAX_ANSWER_LINES MAX_ANSWER_BYTES MAX_FILE_BYTES MAX_FILES_PER_RUN CLAUDE_TIMEOUT; do
+    case "$_v" in NTFY_*|MACOS_SOUND|*_DELAY|AUTO_*) [ -z "${!_v+x}" ] || continue;; esac # given to this call: written below
+    _l="$(LC_ALL=C grep -a "^$_v=" "$APP/config.env" | tail -n 1 || true)"
+    [ -z "$_l" ] || KEEP="$KEEP$_l"$'\n'
+  done
+fi
 install -m 600 /dev/null "$APP/config.env"
 {
   printf 'WATCH_DIR=%q\n' "$WATCH_DIR"
@@ -71,6 +81,7 @@ install -m 600 /dev/null "$APP/config.env"
 for _v in NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID PUSHOVER_TOKEN PUSHOVER_USER MACOS_SOUND NOTIFY_DELAY SEND_DELAY AUTO_UPDATE AUTO_UPDATE_HOURS; do
   if [ -n "${!_v:-}" ]; then printf '%s=%q\n' "$_v" "${!_v}" >> "$APP/config.env"; fi
 done
+printf '%s' "$KEEP" >> "$APP/config.env"
 chmod 600 "$APP/config.env"
 
 xe() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; } # XML-escape values placed in the plist
@@ -91,8 +102,10 @@ cat > "$PLIST" <<P
 </dict></plist>
 P
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-launchctl enable "gui/$(id -u)/$LABEL" 2>/dev/null || true # a previous "off" disabled the label
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+if [ "${KEEP_OFF:-}" = 1 ]; then echo "The agent was OFF and stays OFF."; else # KEEP_OFF=1: an update of an agent that is turned off
+  launchctl enable "gui/$(id -u)/$LABEL" 2>/dev/null || true # a previous "off" disabled the label
+  launchctl bootstrap "gui/$(id -u)" "$PLIST"
+fi
 
 if has_backend ntfy; then
   echo

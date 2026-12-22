@@ -130,12 +130,12 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 | launchd errors | `cat <install dir>/launchd.err` |
 | Agent state | `launchctl list \| grep studying-agent` |
 | Run now | `bash <install dir>/process.sh` |
-| Change model | add `MODEL=<model-id>` to `<install dir>/config.env` (default `claude-opus-5-5`; reinstall resets it) |
-| Change processed-files folder | add `DONE_DIR="/full/path"` to `<install dir>/config.env` (default `$HOME/Downloads`; reinstall resets it) |
+| Change model | add `MODEL=<model-id>` to `<install dir>/config.env` (default `claude-opus-5-5`; kept on reinstall) |
+| Change processed-files folder | add `DONE_DIR="/full/path"` to `<install dir>/config.env` (default `$HOME/Downloads`; kept on reinstall) |
 | Reprocess a file | move it back from Downloads (the log line `done <name> -> <path>` shows where it went) into the watched folder |
 | Change delay | `SEND_DELAY=<seconds>` (iMessage, default 5) or `NOTIFY_DELAY=<seconds>` (other backends, default 1) in `<install dir>/config.env`; or pass it to `update.sh` |
 | Change notification backends | `NOTIFY=ntfy,macos ./update.sh <install dir>` (see Notifications) |
-| Turn off / on | `<install dir>/control.sh off`, `on`, `status` (off also survives reboot; settings are kept). The setup menu ends with an on/off panel; reopen only it with `./setup.sh --control [install dir]` |
+| Turn off / on | `<install dir>/control.sh off`, `on`, `status` (off also survives reboot; settings are kept). The setup ends in the control panel; reopen it with `./setup.sh --control [install dir]` |
 | Update | `./update.sh <install dir>` (fetches, shows the changed files, asks for confirmation, then reinstalls with the stored settings; `UPDATE_YES=1` skips the question) |
 | Limits | `MAX_ANSWER_LINES` (60), `MAX_ANSWER_BYTES` (12000), `MAX_FILE_BYTES` (20000000), `MAX_FILES_PER_RUN` (20), `CLAUDE_TIMEOUT` (300 s) in `<install dir>/config.env` |
 | Which version runs | `cat <install dir>/VERSION`; the log shows `(version …)` on every file |
@@ -164,13 +164,30 @@ New installs have it on; the setup asks explicitly (Off keeps full manual contro
 
 Each answer is also copied to the clipboard (`pbcopy`), so you can paste it directly. It is copied before the messages are sent. With several files in one run the clipboard holds the last answer. Turn it off with `CLIPBOARD=0` in `<install dir>/config.env` (or `NOTIFY` stays as is; the clipboard is independent of the delivery method). The answer text is private: anything else you copy replaces it, and clipboard managers may keep a history.
 
+## Control panel
+
+The panel opens by itself when the installation finishes. Open it again at any time:
+
+```bash
+./setup.sh --control [install dir]
+```
+
+| Entry | What it does |
+|---|---|
+| Turn OFF / Turn ON | stops or starts the agent; off also survives a reboot |
+| Change settings | goes back to the setup with your current choices filled in; press Enter to keep each one, Back on the first page returns to the panel. Nothing changes until you choose Install now, which also turns the agent on |
+| Update now | git clone: fetches, lists the changed files and asks before installing. Downloaded folder: gets the latest release, checks its SHA-256 and puts it in `~/Downloads/Study Agent <version>`. Settings are kept, and an agent that is off stays off |
+| Quit | closes the panel; the agent stays as it is |
+
+If the agent updated itself and this folder still has older code, Change settings asks you to choose Update now first, so that you do not go back to the old version by accident. The installer's output is in `<install dir>/install.log`.
+
 ## Turn the agent on or off
 
 ```bash
 <install dir>/control.sh status   # ON or OFF
 <install dir>/control.sh off      # stop watching; stays off after reboot, settings kept
 <install dir>/control.sh on       # start again; waiting files are processed
-./setup.sh --control              # clickable on/off panel (the normal setup ends with it too)
+./setup.sh --control              # control panel
 ```
 
 ## Files

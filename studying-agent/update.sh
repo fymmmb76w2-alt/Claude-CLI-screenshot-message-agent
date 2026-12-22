@@ -12,15 +12,22 @@ _env=$(for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then printf '%s=%q\n' "$
 source "$APP/config.env"
 eval "$_env"
 for _v in $NOTIFY_VARS; do if [ -n "${!_v+x}" ]; then export "$_v"; fi; done
+is_clone() { # this folder belongs to a git clone of the project (.git is one level up); a downloaded release does not
+  { [ -e "$HERE/.git" ] || [ -e "$HERE/../.git" ]; } && git -C "$HERE" ls-files --error-unmatch update.sh >/dev/null 2>&1
+}
 echo "Installed before: $(cat "$APP/VERSION" 2>/dev/null || echo unknown)"
-if [ ! -d "$HERE/.git" ]; then
+if ! is_clone; then
   echo "This folder is not a git clone (downloaded release): reinstalling the code in it with the stored settings."
 else
 # show exactly what would change and ask before anything is pulled or executed (install.sh from the new code runs as you)
 git -C "$HERE" fetch --quiet || { echo "git fetch failed"; exit 1; }
 if git -C "$HERE" rev-parse --verify --quiet '@{u}' >/dev/null; then
-  CHANGES="$(git -C "$HERE" diff --stat 'HEAD..@{u}')"
-  if [ -z "$CHANGES" ]; then echo "Already up to date (no changed files)."; else
+  CHANGES="$(git -C "$HERE" diff --stat 'HEAD...@{u}')"
+  if [ -z "$CHANGES" ]; then
+    echo "Already up to date (no changed files)."
+    # the panel's Update button: nothing to pull and this very version is installed, so there is nothing to reinstall
+    if [ "${UPDATE_SKIP_SAME:-}" = 1 ] && [ "$(git -C "$HERE" describe --tags --always --match 'agent-v*' 2>/dev/null | sed 's/^agent-v//')" = "$(cat "$APP/VERSION" 2>/dev/null)" ]; then exit 0; fi
+  else
     echo "Changes that would be applied:"; echo "$CHANGES"
     if [ "${UPDATE_YES:-}" != 1 ]; then
       [ -t 0 ] || { echo "Not a terminal: review the changes, then run with UPDATE_YES=1"; exit 1; }
@@ -42,6 +49,11 @@ renamed_guide() { # renamed_guide <guides dir> <file name>: the current name of 
 if [ -n "${GUIDE_SRC:-}" ] && [ ! -f "$GUIDE_SRC" ]; then
   _n="$(renamed_guide "$HERE/guides" "$(basename "$GUIDE_SRC")")"
   if [ -f "$HERE/guides/$_n" ]; then echo "Guide renamed: using $HERE/guides/$_n"; GUIDE_SRC="$HERE/guides/$_n"; fi
+fi
+# the guide came from another copy of the project (an older download): use the one that belongs to this version
+if [ -n "${GUIDE_SRC:-}" ] && [ "$(dirname "$GUIDE_SRC")" != "$HERE/guides" ] && [ -f "$(dirname "$GUIDE_SRC")/../install.sh" ]; then
+  _n="$(renamed_guide "$HERE/guides" "$(basename "$GUIDE_SRC")")"
+  if [ -f "$HERE/guides/$_n" ]; then GUIDE_SRC="$HERE/guides/$_n"; fi
 fi
 cd "$HERE"
 if [ -n "${GUIDE_SRC:-}" ]; then

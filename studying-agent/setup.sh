@@ -85,9 +85,9 @@ fi
 # ---------- menu engine ----------
 # set before calling: MODE (single|multi), ITEMS, DESCS (parallel arrays), CHECKED (0/1 per item, multi), CUR (start index)
 # draws at absolute rows starting at $TOP; one row per entry, text clipped to the window width, so a long value can never wrap
-pad() { printf '%-24s' "$(clip "$1" 22)"; }
+pad() { printf '%-28s' "$(clip "$1" 26)"; }
 draw_row() { # draw_row index
-  local i="$1" n=${#ITEMS[@]} mark d row=$((TOP + $1)) w=$((COLS - 36))
+  local i="$1" n=${#ITEMS[@]} mark d row=$((TOP + $1)) w=$((COLS - 40))
   [ "$w" -lt 8 ] && w=8
   printf '\033[%d;1H\033[2K' "$row"
   if [ "$i" -lt "$n" ]; then

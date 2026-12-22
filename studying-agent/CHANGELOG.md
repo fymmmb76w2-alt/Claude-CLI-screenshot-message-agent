@@ -4,6 +4,9 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+### Fixed
+- Terminal setup: guide names up to 26 characters are shown in full (`FinancialMarketRegulation` was cut to `FinancialMarketRegu...`).
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

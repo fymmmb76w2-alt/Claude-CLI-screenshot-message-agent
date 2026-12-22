@@ -10,6 +10,11 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 - The downloads of all releases from 0.2.0 to 0.5.0 were empty (they contained only the version number). The download button, Update and automatic updates never worked, and the install command failed from 0.5.0 on ("the download is incomplete"). The files are complete now. The failed automatic updates did not change installed agents.
 - Running the uninstaller of a second installation twice removed the agent in `~/.studying-agent`. The uninstaller and `control.sh` now act only on the installation they belong to.
 - `release.sh` unpacks the finished zip and compares every file with the repository before anything is published.
+- Setup: "Permissions and test" could wait for ever at the first attempt, because macOS had loaded the background job without starting it. The job is now started explicitly (also when the agent is turned on), and the page says whether the job is starting or macOS is asking.
+- Setup: light colours on a dark window in Apple Terminal (profile Basic in dark mode).
+
+### Added
+- Setup: a warning if the ntfy topic is easy to guess.
 
 ### Changed
 - Guide `TaxesSocialSecurity`: the first line of an answer is the question number; closed questions are answered with the letter of the correct option (options without letters are lettered from a).

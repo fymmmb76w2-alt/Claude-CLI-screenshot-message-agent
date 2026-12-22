@@ -16,7 +16,7 @@ updates_by_git() { # a clone of the project's former repository gets no new code
 local_version() { # version of the code in this folder
   local v=""
   if is_clone; then v="$(git -C "$HERE" describe --tags --always --match 'agent-v*' 2>/dev/null | sed 's/^agent-v//')"; fi
-  [ -n "$v" ] || v="$(LC_ALL=C tr -cd '0-9A-Za-z._-' < "$HERE/RELEASE_VERSION" 2>/dev/null)"
+  [ -n "$v" ] || [ ! -f "$HERE/RELEASE_VERSION" ] || v="$(LC_ALL=C tr -cd '0-9A-Za-z._-' < "$HERE/RELEASE_VERSION" 2>/dev/null)"
   printf '%s' "${v:-unknown}"
 }
 ver_gt() { # ver_gt A B: A newer than B (only the X.Y.Z part counts)
@@ -92,11 +92,16 @@ clean_phone() { # digits and a leading + only (00420... becomes +420...); an e-m
   p="$(printf '%s' "$p" | LC_ALL=C tr -cd '+0-9')"; case "$p" in 00*) p="+${p#00}";; esac
   printf '%s' "$p"
 }
+weak_topic() { [ "${#1}" -lt 16 ] || case "$1" in *[0-9]*) false;; esac; } # the topic is the only secret of ntfy: true if it is easy to guess
 valid_phone() { case "$1" in *@*.*) return 0;; +[0-9]*) [ "${#1}" -ge 8 ];; *) return 1;; esac; }
 
 # ---------- the check that runs inside the background job (check.sh): progress and results ----------
 check_value() { LC_ALL=C sed -n "s/^$1=//p" "$APP/check.result" 2>/dev/null | tail -n 1; } # ok | denied | missing | fail | empty = not finished yet
-helper_id() { local l; l="$(LC_ALL=C sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9._-')"; printf 'com.studying-agent.helper.%s' "${l##*.}"; }
+job_label() { LC_ALL=C sed -n 's/^LABEL=//p' "$APP/config.env" 2>/dev/null | LC_ALL=C tr -cd 'A-Za-z0-9._-'; }
+# launchd sometimes loads a new job and leaves its first start pending for ever; this starts it, and does nothing if it runs already
+start_job() { launchctl kickstart "gui/$(id -u)/$(job_label)" >/dev/null 2>&1 || true; }
+check_waiting() { [ -f "$APP/check.request" ]; } # the background job has not started the check yet
+helper_id() { local l; l="$(job_label)"; printf 'com.studying-agent.helper.%s' "${l##*.}"; }
 uses_helper() { LC_ALL=C grep -q '^RUNNER_KIND=app' "$APP/config.env" 2>/dev/null; }
 ask_again() { # forget earlier "Don't Allow" answers of the helper, so that macOS asks again
   local s

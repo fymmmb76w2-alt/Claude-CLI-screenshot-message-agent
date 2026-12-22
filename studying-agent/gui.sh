@@ -222,7 +222,7 @@ show_check() { # waits for the background check, then says what works and what t
   local i bad names k v pane b
   ui_msg "macOS now asks for the permissions the agent needs. Choose Allow in every window, including the ones that appear after this one."
   while :; do
-    for ((i = 0; i < ${CHECK_WAIT:-150}; i++)); do [ "$(check_value done)" = 1 ] && break; sleep 1; done
+    for ((i = 0; i < ${CHECK_WAIT:-150}; i++)); do [ "$(check_value done)" = 1 ] && break; if [ $((i % 5)) = 4 ] && check_waiting; then start_job; fi; sleep 1; done
     load_settings; bad=""; names=""; pane=""
     for k in folder downloads claude clipboard macos ntfy imessage; do
       v="$(check_value "$k")"; [ -n "$v" ] || continue
@@ -231,7 +231,7 @@ works: $k"; else names="$names
 NOT WORKING: $k ($v)"; bad="$bad $k"; fi
     done
     [ "$(check_value done)" = 1 ] || { names="$names
-The check did not finish. Is a macOS question still open?"; bad="$bad unfinished"; }
+$(if check_waiting; then echo "macOS did not start the background job. Choose Check again."; else echo "The check did not finish. Is a macOS question still open?"; fi)"; bad="$bad unfinished"; }
     if [ -z "$bad" ]; then
       case ",$CUR_NOTIFY," in *,ntfy,*) names="$names
 

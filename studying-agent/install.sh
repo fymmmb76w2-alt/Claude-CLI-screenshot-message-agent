@@ -144,12 +144,14 @@ $([ "$RUNNER_KIND" = app ] && printf ' <key>AssociatedBundleIdentifiers</key><ar
 </dict></plist>
 P
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+for ((_i = 0; _i < 20; _i++)); do launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break; sleep 0.5; done # the old job ends in the background
 if [ "${KEEP_OFF:-}" = 1 ]; then echo "The agent was OFF and stays OFF."; else # KEEP_OFF=1: an update of an agent that is turned off
   launchctl enable "gui/$(id -u)/$LABEL" 2>/dev/null || true # a previous "off" disabled the label
   rm -f "$APP/check.result" "$APP/check.request"
   CHECK="${CHECK:-full}"; [ "$NEW_HELPER" = 0 ] || [ "$CHECK" = no ] || CHECK=full # a new helper has no permissions yet
   [ "$CHECK" = no ] || printf '%s' "$CHECK" > "$APP/check.request"
-  launchctl bootstrap "gui/$(id -u)" "$PLIST"
+  launchctl bootstrap "gui/$(id -u)" "$PLIST" || { sleep 2; launchctl bootstrap "gui/$(id -u)" "$PLIST"; }
+  start_job
 fi
 
 if has_backend ntfy && [ "${CHECK_SHOW:-1}" = 1 ]; then
@@ -158,7 +160,11 @@ fi
 echo "Installed version $VERSION in $APP (guide: $([ -n "$GUIDE_SRC" ] && basename "$GUIDE_SRC" || echo none))"
 if [ "${KEEP_OFF:-}" != 1 ] && [ "${CHECK_SHOW:-1}" = 1 ] && [ "$CHECK" != no ]; then
   echo "Checking permissions: choose Allow in every window macOS shows..."
-  for ((_i = 0; _i < ${CHECK_WAIT:-180}; _i++)); do [ "$(check_value done)" = 1 ] && break; sleep 1; done
+  for ((_i = 0; _i < ${CHECK_WAIT:-180}; _i++)); do
+    [ "$(check_value done)" = 1 ] && break
+    if [ $((_i % 5)) = 4 ] && check_waiting; then start_job; fi
+    sleep 1
+  done
   [ "$(check_value done)" = 1 ] || echo "WARNING: the check did not finish. Run ./setup.sh --check"
   sed '/^done=/d; s/^/  /' "$APP/check.result" 2>/dev/null
   if grep -Eq '=(denied|missing|fail)$' "$APP/check.result" 2>/dev/null; then echo "WARNING: something above does not work yet. Run ./setup.sh --check to fix it."; fi

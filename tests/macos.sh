@@ -37,6 +37,7 @@ H="$APP/Study Agent Helper.app"
 grep -q '^RUNNER_KIND=app' "$APP/config.env"; ok $? "the background job uses the helper app"
 codesign --verify --strict "$H"; ok $? "helper signature is valid"
 [ "$(plutil -extract LSBackgroundOnly xml1 -o - "$H/Contents/Info.plist" | grep -c '<true/>')" = 1 ]; ok $? "helper never takes the focus"
+[ "$(sed -n 's/^done=//p' "$APP/check.result" 2>/dev/null)" = 1 ]; ok $? "the check finishes at the first attempt"
 for k in folder downloads claude clipboard; do [ "$(sed -n "s/^$k=//p" "$APP/check.result")" = ok ]; ok $? "check in the background job: $k"; done
 SIG="$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')"
 
@@ -46,6 +47,7 @@ for ((i = 0; i < 90; i++)); do [ -f "$D/Snímek 1.txt" ] && break; sleep 1; done
 [ "$(LANG=en_US.UTF-8 pbpaste)" = '1 - b (ěščř)' ]; ok $? "the answer is on the clipboard, accents intact"
 [ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is unchanged after running"
 install_agent >/dev/null; ok $? "second installation"
+[ "$(sed -n 's/^done=//p' "$APP/check.result" 2>/dev/null)" = 1 ]; ok $? "the job starts again at once and finishes its check"
 [ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is not rebuilt, permissions stay"
 bash "$APP/control.sh" status >/dev/null; ok $? "status ON"
 bash "$APP/control.sh" off >/dev/null; bash "$APP/control.sh" status >/dev/null; [ $? = 1 ]; ok $? "turned OFF"

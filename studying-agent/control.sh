@@ -30,6 +30,7 @@ case "$CMD" in
     [ -f "$PLIST" ] || { echo "plist missing ($PLIST): run the installer again"; exit 1; }
     "$LC" enable "$DOMAIN/$LABEL" 2>/dev/null
     is_on || "$LC" bootstrap "$DOMAIN" "$PLIST" || { echo "could not start the agent"; exit 1; }
+    "$LC" kickstart "$DOMAIN/$LABEL" >/dev/null 2>&1 # macOS may leave the first start pending; no effect if it runs already
     echo "ON: agent running.";;
   check)
     is_on || { echo "the agent is off: turn it on first"; exit 1; }

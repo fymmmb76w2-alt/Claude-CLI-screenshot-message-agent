@@ -46,9 +46,15 @@ theme() { # prints light, dark or plain (plain: only bold and reverse video, rea
   local c="" k n=0
   case "${SETUP_THEME:-}" in light|dark|plain) echo "$SETUP_THEME"; return;; esac
   [ "$FANCY" = 1 ] || { echo plain; return; }
-  if [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then # Terminal answers for itself, no permission needed: "65535, 65535, 65535"
-    c="$("$OSA" -e 'tell application "Terminal" to get background color of selected tab of front window' 2>/dev/null | tr -d ' ')"
-    case "$c" in *[!0-9,]*|"") ;; *,*,*) set -- ${c//,/ }; if [ $(( ($1 * 299 + $2 * 587 + $3 * 114) / 1000 )) -gt 32767 ]; then echo light; else echo dark; fi; return;; esac
+  if [ "${TERM_PROGRAM:-}" = Apple_Terminal ]; then # Terminal answers for itself, no permission needed: "Basic,65535,65535,65535"
+    c="$("$OSA" -e 'on run argv' -e 'tell application "Terminal"' -e 'set t to selected tab of front window' -e 'repeat with w in windows' -e 'repeat with x in tabs of w' -e 'if tty of x is (item 1 of argv) then set t to contents of x' -e 'end repeat' -e 'end repeat' \
+      -e 'set {r, g, b} to background color of t' -e 'return (name of current settings of t) & "," & r & "," & g & "," & b' -e 'end tell' -e 'end run' "$(tty <"$TTY_IN" 2>/dev/null)" 2>/dev/null | tr -d ' ')"
+    k="${c%%,*}"; c="${c#*,}"
+    case "$c" in *[!0-9,]*|"") ;; *,*,*) set -- ${c//,/ }; if [ $(( ($1 * 299 + $2 * 587 + $3 * 114) / 1000 )) -gt 32767 ]; then c=light; else c=dark; fi
+      # the profile Basic follows the system's appearance, but reports its stored white background also when it is shown dark
+      if [ "$c" = light ] && [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = Dark ]; then if [ "$k" = Basic ]; then c=dark; else c=plain; fi; fi
+      echo "$c"; return;; esac
+    c=""
   fi
   # other terminals: ask for the background colour, then for the terminal type, which every terminal answers, so nothing has to time out
   tty_raw; printf '\033]11;?\007\033[c' > "$TTY_IN"; c=""
@@ -316,7 +322,7 @@ row() { # row "<label>" "<result>" "<hint while waiting>"
 }
 check_rows() { # draws the list; sets BAD (names of what failed)
   WAITING=0; BAD=""
-  row "Watched folder" "$(check_value folder)" "choose Allow in the window macOS shows" folder
+  row "Watched folder" "$(check_value folder)" "$(if check_waiting; then echo "starting the background job..."; else echo "choose Allow in the window macOS shows"; fi)" folder
   row "Downloads folder" "$(check_value downloads)" "choose Allow in the window macOS shows" downloads
   row "Claude" "$(check_value claude)" "asking Claude for a short reply..." claude
   [ "$CUR_CLIP" != 1 ] || row "Clipboard" "$(check_value clipboard)" "..." clipboard
@@ -328,7 +334,7 @@ wait_check() { # shows the progress until the check is done, the user presses a 
   local state prev="-" quiet=0 k
   CHECK_DONE=0
   while :; do
-    state="$(cat "$APP/check.result" 2>/dev/null)"
+    state="$(cat "$APP/check.result" 2>/dev/null)"; ! check_waiting || state="waiting"
     if [ "$state" != "$prev" ]; then
       prev="$state"; quiet=0
       page; step 5 "Permissions and test"; pl ""
@@ -339,7 +345,9 @@ wait_check() { # shows the progress until the check is done, the user presses a 
     case "$state" in *done=1*) CHECK_DONE=1; return;; esac
     [ "$quiet" -gt 0 ] || pl "  ${DIM}macOS may show several questions: choose Allow in each. Press s to stop waiting.${RST}"
     tty_raw; if IFS= read -rsn1 -t 1 k <&3; then case "$k" in s|S) tty_cooked; return;; esac; else [ "$FANCY" = 1 ] || sleep 1; fi; tty_cooked
-    quiet=$((quiet + 1)); [ "$quiet" -lt "${CHECK_WAIT:-150}" ] || return
+    quiet=$((quiet + 1))
+    if [ "$state" = waiting ]; then [ "$quiet" -lt 30 ] || return; [ $((quiet % 5)) != 0 ] || start_job; fi # not a question to answer: help it start
+    [ "$quiet" -lt "${CHECK_WAIT:-150}" ] || return
   done
 }
 explain() { # what to do about the first thing that failed; sets PANE (the System Settings page)
@@ -365,7 +373,8 @@ check_page() { # ends in the control panel
     wait_check
     ITEMS=(); DESCS=(); PANE=""
     if [ "$CHECK_DONE" = 0 ]; then
-      pl "  ${BOLD}Not finished.${RST} Is a macOS question still open, maybe behind another window?"
+      if check_waiting; then pl "  ${BOLD}macOS did not start the background job.${RST} Choose Check again."
+      else pl "  ${BOLD}Not finished.${RST} Is a macOS question still open, maybe behind another window?"; fi
       ITEMS=("Keep waiting" "Check again"); DESCS=("" "start the check from the beginning")
       if uses_helper; then ITEMS+=("Use Full Disk Access"); DESCS+=("only if macOS never shows a question"); fi
     elif [ -n "$BAD" ]; then
@@ -579,6 +588,7 @@ while :; do
     5) # summary + confirm
       CAN_BACK=1; page; pl "  ${BOLD}Summary${RST}"; pl ""
       pl "  $(printf '%-16s %s' "Delivery" "$(delivery_text)")"
+      case ",$NOTIFY," in *,ntfy,*) if [ -n "$TOPIC" ] && weak_topic "$TOPIC"; then pl "  ${BADC}The ntfy topic is easy to guess, and whoever knows it can read your answers.${RST}"; pl "  ${BADC}Go back and use a long one with letters and numbers.${RST}"; fi;; esac
       pl "  $(printf '%-16s %s' "Folder" "$(clip "$WATCH_DIR" $((COLS - 24)))")"
       pl "  $(printf '%-16s %s' "Guide" "$GUIDE_NAME")"
       case ",$NOTIFY," in *",imessage,"*) pl "  $(printf '%-16s %s' "iMessage to" "$PHONE")";; esac

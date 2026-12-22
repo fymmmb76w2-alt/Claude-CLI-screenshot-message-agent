@@ -1,0 +1,49 @@
+#!/bin/bash
+# Installs the agent on a real Mac into a temporary folder, with a stand-in for Claude, and lets it answer a file.
+# Tests: bash 3.2 syntax, AppleScript/JavaScript, the helper app and its signature, launchd, the permission check, answering, control, uninstall.
+set -u
+cd "$(dirname "$0")/../studying-agent" || exit 1
+[ "$(uname)" = Darwin ] || { echo "run this on a Mac"; exit 1; }
+FAILS=0
+ok() { if [ "$1" = 0 ]; then echo "ok    $2"; else echo "FAIL  $2"; FAILS=$((FAILS + 1)); fi; }
+T="$HOME/.studying-agent-test.$$"; APP="$T/agent"; W="$T/watch"; D="$T/done"; mkdir -p "$APP" "$W" "$D" "$T/bin"
+CLIP="$(pbpaste 2>/dev/null)"
+cleanup() { [ ! -f "$APP/uninstall.sh" ] || bash "$APP/uninstall.sh" >/dev/null 2>&1; rm -rf "$T"; printf '%s' "$CLIP" | pbcopy 2>/dev/null; }
+trap cleanup EXIT
+
+echo "macOS $(sw_vers -productVersion), $(/bin/bash --version | head -n 1)"
+for f in *.sh "Study Agent.app/Contents/MacOS/StudyAgent"; do /bin/bash -n "$f"; ok $? "syntax $f"; done
+for f in *.applescript; do osacompile -o "$T/x.scpt" "$f"; ok $? "compiles $f"; done
+osacompile -l JavaScript -o "$T/x.scpt" pick_contact.js; ok $? "compiles pick_contact.js"
+
+cat > "$T/bin/claude" <<'C'
+#!/bin/bash
+case "$*" in "auth status") echo '{ "loggedIn": true }';; *input.*) echo '1 - b (ěščř)';; *) echo ok;; esac
+C
+chmod +x "$T/bin/claude"; export PATH="$T/bin:$PATH"
+printf 'DONE_DIR=%q\n' "$D" > "$APP/config.env"
+install_agent() { NOTIFY=none CLIPBOARD=1 AUTO_UPDATE=0 CHECK_WAIT=90 HOME="$HOME" /bin/bash ./install.sh "" "$W" "$APP" guides/Econometrics_Agent_Guide.md; }
+# lib.sh puts ~/.local/bin first, where a real claude may be: the stand-in has to win
+sed -i '' 's#^export PATH="\$HOME/.local/bin:\$PATH#export PATH="$PATH:$HOME/.local/bin#' lib.sh; trap 'git checkout -q lib.sh; cleanup' EXIT
+install_agent; ok $? "install.sh"
+H="$APP/Study Agent Helper.app"
+grep -q '^RUNNER_KIND=app' "$APP/config.env"; ok $? "the background job uses the helper app"
+codesign --verify --strict "$H"; ok $? "helper signature is valid"
+[ "$(plutil -extract LSBackgroundOnly xml1 -o - "$H/Contents/Info.plist" | grep -c '<true/>')" = 1 ]; ok $? "helper never takes the focus"
+for k in folder downloads claude clipboard; do [ "$(sed -n "s/^$k=//p" "$APP/check.result")" = ok ]; ok $? "check in the background job: $k"; done
+SIG="$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')"
+
+echo "1. a or b?" > "$W/Snímek 1.txt"
+for ((i = 0; i < 90; i++)); do [ -f "$D/Snímek 1.txt" ] && break; sleep 1; done
+[ -f "$D/Snímek 1.txt" ]; ok $? "a new file is answered and moved (after ${i}s)"
+[ "$(LANG=en_US.UTF-8 pbpaste)" = '1 - b (ěščř)' ]; ok $? "the answer is on the clipboard, accents intact"
+[ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is unchanged after running"
+install_agent >/dev/null; ok $? "second installation"
+[ "$(codesign -dvvv "$H" 2>&1 | grep '^CDHash=')" = "$SIG" ]; ok $? "helper is not rebuilt, permissions stay"
+bash "$APP/control.sh" status >/dev/null; ok $? "status ON"
+bash "$APP/control.sh" off >/dev/null; bash "$APP/control.sh" status >/dev/null; [ $? = 1 ]; ok $? "turned OFF"
+bash "$APP/control.sh" on >/dev/null; bash "$APP/control.sh" status >/dev/null; ok $? "turned ON"
+[ "$FAILS" = 0 ] || { echo "--- agent.log"; tail -n 40 "$APP/agent.log"; echo "--- launchd"; cat "$APP"/launchd.* 2>/dev/null | tail -n 20; }
+L="$(sed -n 's/^LABEL=//p' "$APP/config.env")"
+bash "$APP/uninstall.sh"; [ ! -e "$HOME/Library/LaunchAgents/$L.plist" ] && [ ! -d "$H" ]; ok $? "uninstall"
+echo; if [ "$FAILS" = 0 ]; then echo "All tests passed."; else echo "$FAILS failed."; exit 1; fi

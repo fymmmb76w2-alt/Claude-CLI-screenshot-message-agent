@@ -4,6 +4,14 @@ Versions follow `MAJOR.MINOR.PATCH`; releases are tagged `agent-vX.Y.Z` on GitHu
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- New guide `FinancialMarketRegulation_Agent_Guide.md` (Regulace a dohled finančního trhu, 1MT302). Closed questions are answered as `1 - b`, open questions in messages of at most 200 characters. It is large (about 195,000 tokens): it needs a model with a 1M-token context, such as the default one, and uses noticeably more of the Claude usage limit than the other guides.
+
+### Changed
+- A guide can define its own answer format, which then replaces the built-in "title line plus steps" format. Guides are passed to Claude through stdin or a file instead of a command-line argument, so large guides load.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

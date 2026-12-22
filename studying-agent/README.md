@@ -132,7 +132,7 @@ Expected: `processing test.txt`, `done test.txt -> <destination path>`, and one 
 
 ## Guides and releases
 
-Guides live in `guides/` and are named `<Subject>_Agent_Guide.md` (no course codes); the setup menu lists all of them. Available: `Econometrics` (Gretl GUI steps), `TaxesSocialSecurity` (Czech taxes and social security, 2026), `BusinessValuation`. Naming rules and how to add one: [guides/README.md](guides/README.md).
+Guides live in `guides/` and are named `<Subject>_Agent_Guide.md` (no course codes); the setup menu lists all of them. Available: `Econometrics` (Gretl GUI steps), `TaxesSocialSecurity` (Czech taxes and social security, 2026), `BusinessValuation`, `FinancialMarketRegulation` (large, needs a 1M-context model such as the default). Naming rules and how to add one: [guides/README.md](guides/README.md).
 
 Releases are tagged `agent-vX.Y.Z` and listed under the repository's Releases page; [CHANGELOG.md](CHANGELOG.md) lists every change. The installed version is in `<install dir>/VERSION` and in the first log line of each run. To install a specific release: `git fetch --tags && git checkout agent-v0.1.0 && ./setup.sh`; to follow the latest: `./update.sh <install dir>`. Maintainers: move the `[Unreleased]` entries of the changelog to a new `[X.Y.Z]` section, commit, push, then `./release.sh X.Y.Z`.
 

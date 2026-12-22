@@ -16,6 +16,7 @@ A guide is a Markdown file that the agent loads once per launch as the tutor's i
 | `Econometrics_Agent_Guide.md` | Introductory Econometrics, 4EK610 (Gretl GUI steps) |
 | `TaxesSocialSecurity_Agent_Guide.md` | Daně a sociální zabezpečení, 1VF224 (2026) |
 | `BusinessValuation_Agent_Guide.md` | Základy oceňování podniku |
+| `FinancialMarketRegulation_Agent_Guide.md` | Regulace a dohled finančního trhu, 1MT302 (large: about 195,000 tokens, needs a model with a 1M-token context; closed questions answered as `1 - b`) |
 
 When a guide is renamed, add a line `<old file name> <new file name>` to `guides/RENAMES`. `update.sh`, the automatic update and the setup use it, so an installed agent keeps its guide (the first two lines of that file cover the former code-based names).
 
